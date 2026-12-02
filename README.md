@@ -120,8 +120,23 @@ device gets its entities back when PatchMon lists the host again.
 
 ### On the server device
 
-Hosts, hosts with updates, hosts with security updates, hosts requiring a
-restart, hosts not reporting, total pending updates, total security updates.
+Totals over all hosts. A host is left out of a total while you have disabled
+the entity of that host the total is based on:
+
+| Total | Leaves out a host while this entity of the host is disabled |
+| --- | --- |
+| Hosts | the host device itself |
+| Hosts with updates, total pending updates | Pending updates |
+| Hosts with security updates, total security updates | Security updates |
+| Hosts requiring restart | Restart required |
+| Hosts not reporting | Reporting |
+
+A host whose device is disabled counts in no total. For example, if one host
+always reports a required restart that you do not care about, disable its
+**Restart required** and *Hosts requiring restart* no longer counts it. The
+totals change as soon as you disable or enable an entity. Hidden entities
+still count. The actions do not look at disabled entities, see
+[Actions](#actions).
 
 ### The update entity
 
@@ -164,6 +179,13 @@ in Home Assistant (your own name if you renamed the device), PatchMon's name as
 `patchmon_name`, the device ID, the server, the operating system, update
 status, pending and security updates, whether a restart is required and why,
 the reporting state, the last check-in and the agent version.
+
+`get_hosts` always returns what PatchMon reports, also for hosts whose
+entities you disabled. A host whose **Restart required** is disabled still
+has `restart_required: true` and is returned by the filter
+`restart_required: true`. To leave hosts out, filter the answer in your
+script or automation, by name or by a label on their devices (see
+[Examples](#examples)).
 
 `get_packages` returns the host's `name` and `device_id`, `total` (packages
 matching the options), `truncated` (more than the limit) and a list
@@ -212,6 +234,34 @@ sequence:
   - stop: done
     response_variable: result
 ```
+
+The same script, but leaving out hosts you do not want to hear about.
+`get_hosts` returns every host PatchMon reports, so the script removes them
+from the answer:
+
+```yaml
+sequence:
+  - action: patchmon_hass.get_hosts
+    data:
+      restart_required: true
+    response_variable: result
+  - variables:
+      answer:
+        hosts: >
+          {{ result.hosts
+             | rejectattr('device_id', 'in', label_devices('PatchMon ignore'))
+             | list }}
+  - stop: done
+    response_variable: answer
+```
+
+- **By label** (as above): create a label, for example *PatchMon ignore*, and
+  add it to the device of each host to leave out (**Settings** → **Devices &
+  services** → **Devices** → the host → edit). To leave out another host
+  later, only add the label to its device; the script stays the same.
+- **By name:** replace the filter line with
+  `| rejectattr('name', 'in', ['backup', 'test-vm'])`. Use the device names as
+  shown in Home Assistant (your own name if you renamed the device).
 
 ## Troubleshooting
 
