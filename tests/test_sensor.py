@@ -5,9 +5,13 @@ from __future__ import annotations
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from syrupy.assertion import SnapshotAssertion
+
+from custom_components.patchmon_hass.const import DOMAIN
 
 from .conftest import (
     API,
@@ -135,3 +139,103 @@ async def test_restart_reason(
     assert hass.states.get("sensor.host_01_restart_reason").state == "x" * 255
     assert hass.states.get("sensor.host_02_restart_reason").state == STATE_UNKNOWN
     assert hass.states.get("sensor.host_03_restart_reason").state == STATE_UNKNOWN
+
+
+def _total(hass: HomeAssistant, key: str) -> str:
+    return hass.states.get(f"sensor.patchmon_{key}").state
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "totals"),
+    [
+        (
+            "binary_sensor.host_01_restart_required",
+            {"hosts_requiring_restart": ("2", "1"), "hosts": ("4", "4")},
+        ),
+        (
+            "binary_sensor.host_03_reporting",
+            {"hosts_not_reporting": ("1", "0")},
+        ),
+        (
+            "sensor.host_02_pending_updates",
+            {"hosts_with_updates": ("3", "2"), "total_pending_updates": ("24", "8")},
+        ),
+        (
+            "sensor.host_04_security_updates",
+            {
+                "hosts_with_security_updates": ("2", "1"),
+                "total_security_updates": ("2", "1"),
+            },
+        ),
+    ],
+)
+async def test_totals_skip_disabled_entities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    entity_registry: er.EntityRegistry,
+    entity_id: str,
+    totals: dict[str, tuple[str, str]],
+) -> None:
+    """A host leaves a total at once while its entity behind it is disabled."""
+    hosts = load_fixture("hosts.json")
+    hosts["hosts"][2]["reporting_state"] = "stale"
+    aioclient_mock.get(f"{API}/hosts", json=hosts)
+    mock_details(aioclient_mock)
+    await setup_entry(hass, mock_config_entry)
+    assert {key: _total(hass, key) for key in totals} == {
+        key: before for key, (before, _) in totals.items()
+    }
+
+    entity_registry.async_update_entity(
+        entity_id, disabled_by=er.RegistryEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+    assert {key: _total(hass, key) for key in totals} == {
+        key: after for key, (_, after) in totals.items()
+    }
+
+    entity_registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.async_block_till_done()
+    assert {key: _total(hass, key) for key in totals} == {
+        key: before for key, (before, _) in totals.items()
+    }
+
+
+async def test_totals_skip_disabled_device(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """A host with a disabled device counts in no total, not even Hosts."""
+    await setup_entry(hass, mock_config_entry)
+    device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, host_id(2)), mock_config_entry.entry_id
+    )
+    assert device is not None
+
+    device_registry.async_update_device(
+        device.id, disabled_by=dr.DeviceEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+
+    assert _total(hass, "hosts") == "3"
+    assert _total(hass, "hosts_requiring_restart") == "1"
+    assert _total(hass, "total_pending_updates") == "8"
+    assert _total(hass, "total_security_updates") == "1"
+
+
+async def test_totals_count_unregistered_entities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """A host counts while the entity behind a total is not registered."""
+    await setup_entry(hass, mock_config_entry)
+    entity_registry.async_remove("binary_sensor.host_01_restart_required")
+    await mock_config_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert _total(hass, "hosts_requiring_restart") == "2"
