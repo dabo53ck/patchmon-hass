@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/dabo53ck/patchmon-hass/issues",
   "loggers": ["custom_components.patchmon_hass"],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

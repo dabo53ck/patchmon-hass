@@ -6,6 +6,20 @@ follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-02
+
+### Changed
+
+- The totals on the server device leave out a host while you have disabled
+  the entity of that host a total is based on (for example *Hosts requiring
+  restart* leaves out a host whose **Restart required** is disabled), and
+  every total leaves out hosts with a disabled device. The totals change as
+  soon as you disable or enable an entity or device. The actions still return
+  what PatchMon reports; the README shows how to filter their answer.
+- The logo says "Your homelab's updates in Home Assistant".
+- README: installation from the HACS default store, and a note that the
+  integration was written with AI assistance.
+
 ## [0.1.0] - 2026-11-20
 
 ### Added
@@ -77,5 +91,6 @@ follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
   groups. The options form shows such a group by that name, too. Entries
   saved before keep showing the group ID until the options are saved again.
 
-[Unreleased]: https://github.com/dabo53ck/patchmon-hass/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/dabo53ck/patchmon-hass/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/dabo53ck/patchmon-hass/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dabo53ck/patchmon-hass/releases/tag/v0.1.0

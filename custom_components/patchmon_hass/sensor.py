@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -13,14 +14,16 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import PatchMonConfigEntry
 from .api import Host
-from .const import UPDATE_STATES
-from .coordinator import HostDetails, PatchMonCoordinator, PatchMonData
+from .const import DOMAIN, UPDATE_STATES
+from .coordinator import HostDetails, PatchMonCoordinator
 from .entity import (
     PatchMonHostDetailEntity,
     PatchMonHostEntity,
@@ -50,9 +53,14 @@ class DetailSensorDescription(SensorEntityDescription):
 
 @dataclass(frozen=True, kw_only=True)
 class ServerSensorDescription(SensorEntityDescription):
-    """A total over all hosts of the entry."""
+    """A total over the hosts of the entry that count for it.
 
-    value_fn: Callable[[PatchMonData], int]
+    A host does not count while the user has disabled its device or, if
+    ``host_entity`` is set, its entity behind the total (platform and key).
+    """
+
+    value_fn: Callable[[list[Host]], int]
+    host_entity: tuple[Platform, str] | None = None
 
 
 HOST_SENSORS: tuple[HostSensorDescription, ...] = (
@@ -142,8 +150,8 @@ DETAIL_SENSORS: tuple[DetailSensorDescription, ...] = (
 )
 
 
-def _count(data: PatchMonData, test: Callable[[Host], bool]) -> int:
-    return sum(1 for host in data.hosts.values() if test(host))
+def _count(hosts: Iterable[Host], test: Callable[[Host], bool]) -> int:
+    return sum(1 for host in hosts if test(host))
 
 
 SERVER_SENSORS: tuple[ServerSensorDescription, ...] = (
@@ -151,49 +159,53 @@ SERVER_SENSORS: tuple[ServerSensorDescription, ...] = (
         key="hosts",
         translation_key="hosts",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: len(data.hosts),
+        value_fn=len,
     ),
     ServerSensorDescription(
         key="hosts_with_updates",
         translation_key="hosts_with_updates",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: _count(data, lambda host: bool(host.updates_count)),
+        host_entity=(Platform.SENSOR, "updates"),
+        value_fn=lambda hosts: _count(hosts, lambda host: bool(host.updates_count)),
     ),
     ServerSensorDescription(
         key="hosts_with_security_updates",
         translation_key="hosts_with_security_updates",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: _count(
-            data, lambda host: bool(host.security_updates_count)
+        host_entity=(Platform.SENSOR, "security_updates"),
+        value_fn=lambda hosts: _count(
+            hosts, lambda host: bool(host.security_updates_count)
         ),
     ),
     ServerSensorDescription(
         key="hosts_requiring_restart",
         translation_key="hosts_requiring_restart",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: _count(data, lambda host: host.needs_reboot is True),
+        host_entity=(Platform.BINARY_SENSOR, "restart_required"),
+        value_fn=lambda hosts: _count(hosts, lambda host: host.needs_reboot is True),
     ),
     ServerSensorDescription(
         key="hosts_not_reporting",
         translation_key="hosts_not_reporting",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: _count(
-            data, lambda host: host.reporting_state in ("overdue", "stale")
+        host_entity=(Platform.BINARY_SENSOR, "reporting"),
+        value_fn=lambda hosts: _count(
+            hosts, lambda host: host.reporting_state in ("overdue", "stale")
         ),
     ),
     ServerSensorDescription(
         key="total_updates",
         translation_key="total_updates",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: sum(h.updates_count or 0 for h in data.hosts.values()),
+        host_entity=(Platform.SENSOR, "updates"),
+        value_fn=lambda hosts: sum(host.updates_count or 0 for host in hosts),
     ),
     ServerSensorDescription(
         key="total_security_updates",
         translation_key="total_security_updates",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: sum(
-            h.security_updates_count or 0 for h in data.hosts.values()
-        ),
+        host_entity=(Platform.SENSOR, "security_updates"),
+        value_fn=lambda hosts: sum(host.security_updates_count or 0 for host in hosts),
     ),
 )
 
@@ -262,8 +274,14 @@ class PatchMonDetailSensor(PatchMonHostDetailEntity, SensorEntity):
         return self.entity_description.value_fn(self.host, self.details)
 
 
+@callback
+def _disabled_by_changed(data: Mapping[str, Any]) -> bool:
+    """Registry update that disables or enables an entity or a device."""
+    return data["action"] == "update" and "disabled_by" in data["changes"]
+
+
 class PatchMonServerSensor(PatchMonServerEntity, SensorEntity):
-    """A total over all hosts."""
+    """A total over the hosts that count for it (see the description)."""
 
     entity_description: ServerSensorDescription
 
@@ -274,7 +292,51 @@ class PatchMonServerSensor(PatchMonServerEntity, SensorEntity):
         super().__init__(coordinator, description.key)
         self.entity_description = description
 
+    async def async_added_to_hass(self) -> None:
+        """Also update when the user disables or enables a device or entity.
+
+        Disabling does not reload the config entry, so without this the
+        total would only change with the next update from PatchMon.
+        """
+        await super().async_added_to_hass()
+        for event_type in (
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+            dr.EVENT_DEVICE_REGISTRY_UPDATED,
+        ):
+            self.async_on_remove(
+                self.hass.bus.async_listen(
+                    event_type, self._async_disabled_by_changed, _disabled_by_changed
+                )
+            )
+
+    @callback
+    def _async_disabled_by_changed(self, _: Event[Any]) -> None:
+        """Count again with the changed registry."""
+        self.async_write_ha_state()
+
+    def _counts(self, host_id: str) -> bool:
+        """Whether neither the device nor the entity behind the total is disabled.
+
+        A host whose device or entity is not registered yet counts.
+        """
+        entry_id = self.coordinator.config_entry.entry_id
+        device = dr.async_get(self.hass).async_get_device_by_identifier(
+            (DOMAIN, host_id), entry_id
+        )
+        if device is not None and device.disabled:
+            return False
+        if (target := self.entity_description.host_entity) is None:
+            return True
+        platform, key = target
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{host_id}_{key}")
+        entity = registry.async_get(entity_id) if entity_id else None
+        return entity is None or not entity.disabled
+
     @property
     def native_value(self) -> int:
-        """Total over the hosts of the last update."""
-        return self.entity_description.value_fn(self.coordinator.data)
+        """Total over the hosts of the last update that count."""
+        hosts = self.coordinator.data.hosts
+        return self.entity_description.value_fn(
+            [host for host_id, host in hosts.items() if self._counts(host_id)]
+        )
