@@ -3,3 +3,6 @@ contact_links:
   - name: Question / discussion
     url: https://github.com/dabo53ck/patchmon-hass/discussions
     about: For usage questions and general discussion (not bug reports).
+  - name: PatchMon issues
+    url: https://github.com/PatchMon/PatchMon/issues
+    about: Problems with PatchMon itself belong there, not here.

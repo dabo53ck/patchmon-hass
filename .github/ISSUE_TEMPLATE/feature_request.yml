@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest an idea or improvement
-labels: ["enhancement"]
+labels: ["enhancement", "needs triage"]
 body:
   - type: dropdown
     id: area
@@ -9,11 +9,11 @@ body:
       options:
         - Setup (add, re-authenticate, reconfigure, options)
         - Devices (PatchMon server, hosts added or removed)
-        - Sensors and binary sensors
-        - Update entities
-        - Actions (get_hosts, get_packages, refresh)
-        - Repair issues
-        - Diagnostics
+        - Sensors (sensors and binary sensors, totals on the server device)
+        - Updates (the update entity of each host)
+        - Actions (the get_hosts, get_packages and refresh actions)
+        - Repairs (messages under Settings → Repairs)
+        - Diagnostics (the diagnostics download)
         - Documentation
         - Not sure
     validations:

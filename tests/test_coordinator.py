@@ -13,8 +13,6 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.patchmon_hass.api import Host
 from custom_components.patchmon_hass.const import (
@@ -30,6 +28,7 @@ from custom_components.patchmon_hass.coordinator import (
 )
 
 from .conftest import API, ENTRY_DATA, URL, host_id, load_fixture, mock_details
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 GROUP_AUTO = "00000000-0000-4000-8000-b00000000001"
 GROUP_GONE = "00000000-0000-4000-8000-b0000000dead"

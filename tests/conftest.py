@@ -13,14 +13,14 @@ import pytest
 from homeassistant.const import CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.patchmon_hass.const import (
     CONF_TOKEN_KEY,
     CONF_TOKEN_SECRET,
     DOMAIN,
 )
+
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

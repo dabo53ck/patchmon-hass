@@ -6,19 +6,19 @@ import json
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.components.diagnostics import (
-    get_diagnostics_for_config_entry,
-    get_diagnostics_for_device,
-)
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from syrupy.assertion import SnapshotAssertion
 from syrupy.filters import props
 
 from custom_components.patchmon_hass.const import DOMAIN
 
 from .conftest import API, ENTRY_DATA, ENTRY_ID, URL, host_id, setup_entry
+from .ha_testing import (
+    AiohttpClientMocker,
+    ClientSessionGenerator,
+    MockConfigEntry,
+    get_diagnostics_for_config_entry,
+    get_diagnostics_for_device,
+)
 
 # Must never appear in a download.
 SECRETS = (

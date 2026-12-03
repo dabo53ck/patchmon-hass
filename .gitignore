@@ -1,5 +1,7 @@
+# Python
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 venv/
 .pytest_cache/
@@ -8,9 +10,13 @@ venv/
 .coverage
 coverage.xml
 htmlcov/
-*.egg-info/
+
+# Editors and OS
+.idea/
+.vscode/
 .DS_Store
+
 # Local working notes, never committed
-.claude/
 CLAUDE.md
 CLAUDE.local.md
+.claude/

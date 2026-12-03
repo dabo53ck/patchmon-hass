@@ -6,15 +6,13 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.patchmon_hass.api import Package
 from custom_components.patchmon_hass.update import _latest_version, _release_notes
 
 from .conftest import API, host_id, load_fixture, platform_snapshot, setup_entry
+from .ha_testing import AiohttpClientMocker, MockConfigEntry, WebSocketGenerator
 
 
 async def test_disabled_by_default(
@@ -66,7 +64,12 @@ async def test_release_notes(
     result = await client.receive_json()
 
     assert result["success"]
-    assert result["result"] == snapshot
+    notes = result["result"]
+    # Home Assistant 2026.12 wraps the notes together with optional messages.
+    if isinstance(notes, dict):
+        assert notes["messages"] == []
+        notes = notes["release_notes"]
+    assert notes == snapshot
     _, url, _, _ = mock_hosts.mock_calls[-1]
     assert url.query["updates_only"] == "true"
 
