@@ -8,8 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- README: chapters in a fixed order, a short feature list, installation and
-  removal through the Marketplace (HACS), and manual installation.
+- README: chapters in a fixed order, a short feature list, screenshots of a
+  host device in light and dark, installation and removal through the
+  Marketplace (HACS), and manual installation.
 - Tests and CI: Home Assistant's own test package for the latest version, a
   weekly test run, issue forms that label new issues, and a contributing guide.
 
