@@ -18,6 +18,13 @@ An unofficial, **read-only** Home Assistant integration for
 host PatchMon monitors (pending and security updates, required restarts,
 agent check-ins) in Home Assistant.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-sensors-dark.png">
+    <img src="docs/images/host-sensors-light.png" alt="Sensors of a host in Home Assistant: pending updates, reporting, restart required, security updates and update status" width="500">
+  </picture>
+</p>
+
 > [!NOTE]
 > **Not affiliated** with or endorsed by the PatchMon project.
 >
@@ -141,7 +148,14 @@ device gets its entities back when PatchMon lists the host again.
 | Last boot | Sensor | Diagnostic |
 | Running kernel, installed kernel | Sensor | Diagnostic, disabled by default |
 | Installed packages | Sensor | Diagnostic, disabled by default |
-| Updates | Update | Disabled by default, see below |
+| Updates | Update | Diagnostic, disabled by default, see below |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-diagnostic-dark.png">
+    <img src="docs/images/host-diagnostic-light.png" alt="Diagnostic entities of a host in Home Assistant: agent version, last boot, last check-in, restart reason and the update entity" width="500">
+  </picture>
+</p>
 
 ### On the server device
 
