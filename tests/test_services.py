@@ -10,13 +10,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.patchmon_hass.const import DOMAIN
 
 from .conftest import API, ENTRY_ID, host_id, load_fixture, mock_details, setup_entry
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
 def _device_id(hass: HomeAssistant, ident: str) -> str:

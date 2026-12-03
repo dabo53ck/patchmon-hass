@@ -1,12 +1,19 @@
 # Changelog
 
-All notable changes to this project are documented here. The format loosely
-follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project
-follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[SemVer](https://semver.org/) with release candidates such as `v0.1.0-rc.1`.
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-02
+### Changed
+
+- README: chapters in a fixed order, a short feature list, installation and
+  removal through the Marketplace (HACS), and manual installation.
+- Tests and CI: Home Assistant's own test package for the latest version, a
+  weekly test run, issue forms that label new issues, and a contributing guide.
+
+## [v0.1.1] - 2026-12-02
 
 ### Changed
 
@@ -20,7 +27,7 @@ follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
 - README: installation from the HACS default store, and a note that the
   integration was written with AI assistance.
 
-## [0.1.0] - 2026-11-20
+## [v0.1.0] - 2026-11-20
 
 ### Added
 
@@ -56,7 +63,9 @@ follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
   and why) and added or removed devices; never the server address or the
   token.
 
-### Fixed (since 0.1.0-rc.1)
+### Fixed
+
+Compared with `v0.1.0-rc.1`:
 
 - A 404 on the details of a host no longer removes the host and its device;
   only the host list decides that a host is gone.
@@ -90,7 +99,3 @@ follows SemVer, including pre-release identifiers such as `0.1.0-rc.1`.
   name, also after a restart: the options now store the names of the chosen
   groups. The options form shows such a group by that name, too. Entries
   saved before keep showing the group ID until the options are saved again.
-
-[Unreleased]: https://github.com/dabo53ck/patchmon-hass/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/dabo53ck/patchmon-hass/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/dabo53ck/patchmon-hass/releases/tag/v0.1.0

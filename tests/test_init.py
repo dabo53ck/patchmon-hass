@@ -11,13 +11,12 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.patchmon_hass import async_remove_config_entry_device
 from custom_components.patchmon_hass.const import CONF_AREA, CONF_HOST_GROUPS, DOMAIN
 
 from .conftest import API, ENTRY_DATA, URL, host_id, load_fixture, mock_details
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
 async def test_setup_and_unload(

@@ -1,16 +1,17 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="custom_components/patchmon_hass/brand/dark_logo.png">
-    <img src="custom_components/patchmon_hass/brand/logo.png" alt="patchmon-hass" height="96">
+    <img src="custom_components/patchmon_hass/brand/logo.png" alt="PatchMon for Home Assistant" height="96">
   </picture>
 </p>
 
 # PatchMon for Home Assistant
 
 [![Release](https://img.shields.io/github/v/release/dabo53ck/patchmon-hass?label=release)](https://github.com/dabo53ck/patchmon-hass/releases)
-[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace (HACS)](https://img.shields.io/badge/Marketplace%20%28HACS%29-Catalog-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Validate](https://github.com/dabo53ck/patchmon-hass/actions/workflows/validate.yml/badge.svg)](https://github.com/dabo53ck/patchmon-hass/actions/workflows/validate.yml)
 [![Tests](https://github.com/dabo53ck/patchmon-hass/actions/workflows/tests.yml/badge.svg)](https://github.com/dabo53ck/patchmon-hass/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 An unofficial, **read-only** Home Assistant integration for
 [PatchMon](https://github.com/PatchMon/PatchMon): see the patch status of every
@@ -23,25 +24,52 @@ agent check-ins) in Home Assistant.
 > This integration was written with [Claude](https://claude.ai) (AI-assisted)
 > and is reviewed and tested by the maintainer on a live Home Assistant instance.
 
-## Read-only by design
+## Features
 
-The integration only uses the official PatchMon Integration API with the
-`host:get` permission. It never patches hosts, approves updates or deletes
-anything, and it never asks for more than `host:get`.
+- **Read-only by design:** the integration uses only the official PatchMon
+  Integration API with the `host:get` permission. It never patches hosts,
+  approves updates or deletes anything.
+- **A device per host:** pending and security updates, update status, required
+  restarts and agent check-ins, with a link to the host page in PatchMon.
+- **Totals on the server device:** hosts, hosts with (security) updates, hosts
+  requiring a restart and hosts not reporting.
+- **Update entity:** lists the packages with updates as release notes.
+- **Actions:** return the host list, or the package list of one host, to
+  scripts, automations and voice assistants.
 
 ## Requirements
 
 - Home Assistant 2026.9.0 or newer
 - PatchMon 2.x server reachable from Home Assistant
 
-## Create an API token in PatchMon
+## Installation
+
+### Marketplace (HACS), recommended
+
+[![Open in the Marketplace (HACS)](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dabo53ck&repository=patchmon-hass&category=integration)
+
+1. Open the link above, or go to **Settings → Marketplace** and search for **PatchMon**.
+2. Select **Install**. If Home Assistant asks for a restart, restart it, then
+   continue with [Setup](#setup).
+
+On Home Assistant before 2026.11, the link opens the older Marketplace (HACS)
+from the sidebar: select **Download**, then restart Home Assistant.
+
+### Manual
+
+1. Copy `custom_components/patchmon_hass` into `/config/custom_components/`.
+2. Restart Home Assistant.
+
+## Setup
+
+### Create an API token in PatchMon
 
 Create a dedicated token for Home Assistant, so you can revoke it on its own:
 
 1. In PatchMon, open **Settings → API integrations → Scoped Credentials** and
    click **New Credential**.
 
-   ![Scoped Credentials in the PatchMon settings](docs/token-list.png)
+   ![Scoped Credentials in the PatchMon settings](docs/images/token-list.png)
 
 2. Give the token a name and tick only **GET** under **Host Permissions**
    (`host:get`). Never tick DELETE or any other permission.
@@ -50,26 +78,23 @@ Create a dedicated token for Home Assistant, so you can revoke it on its own:
 4. Click **Create Token** and copy the token key and secret. PatchMon shows
    the secret only once.
 
-   ![New token with only the GET permission](docs/token-create.png)
+   ![New token with only the GET permission](docs/images/token-create.png)
 
-## Installation
+### Add the integration
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dabo53ck&repository=patchmon-hass&category=integration)
+[![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=patchmon_hass)
 
-1. Click the button above, or search for **PatchMon** in HACS.
-2. Install **PatchMon**, then restart Home Assistant.
+1. **Settings → Devices & services → Add integration → PatchMon**, or use the
+   button above.
+2. Enter:
 
-## Setup
-
-**Settings → Devices & services → Add integration → PatchMon**, then enter:
-
-| Field | Example |
-| --- | --- |
-| Server address | `http://192.168.1.10:3000` or `https://patchmon.example.com` |
-| Token key / secret | from the token you created above |
-| Verify SSL certificate | only applies to https; turn off for a self-signed certificate |
-| Area | optional: new hosts and the server device are placed in this area |
-| Optional entities | one switch each for updates, running kernel, installed kernel and installed packages on every host |
+   | Field | Example |
+   | --- | --- |
+   | Server address | `http://192.168.1.10:3000` or `https://patchmon.example.com` |
+   | Token key / secret | from the token you created above |
+   | Verify SSL certificate | only applies to https; turn off for a self-signed certificate |
+   | Area | optional: new hosts and the server device are placed in this area |
+   | Optional entities | one switch each for updates, running kernel, installed kernel and installed packages on every host |
 
 The area only applies when a device is added, so devices you move later stay
 where you put them.
@@ -300,7 +325,8 @@ sequence:
 
 1. **Settings → Devices & services → PatchMon** → three-dot menu →
    **Delete**. This removes all devices and entities of that server.
-2. Optional: uninstall **PatchMon** in HACS and restart Home Assistant.
+2. Optional: **Settings → Marketplace** → **PatchMon** → three-dot menu →
+   **Uninstall**, then restart Home Assistant.
 3. Delete the API token in PatchMon (**Settings → API integrations →
    Scoped Credentials**).
 

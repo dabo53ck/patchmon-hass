@@ -33,8 +33,12 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
 # Same folder for syrupy 6.0 (HA 2026.9) and 6.1+, where HA sets it itself.
-addopts = "-q --snapshot-dirname=snapshots"
+# Recommended by Home Assistant's test package: lets Home Assistant set up
+# its httpx alias before respx is imported. Harmless with the old package.
+addopts = "-q --snapshot-dirname=snapshots -p no:respx"
 
 [tool.coverage.run]
 source = ["custom_components/patchmon_hass"]

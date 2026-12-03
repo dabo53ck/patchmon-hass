@@ -12,7 +12,6 @@ import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.patchmon_hass.api import (
     AuthFailure,
@@ -27,6 +26,7 @@ from custom_components.patchmon_hass.api import (
 )
 
 from .conftest import API, HOST_01, URL, load_fixture
+from .ha_testing import AiohttpClientMocker
 
 
 @pytest.fixture

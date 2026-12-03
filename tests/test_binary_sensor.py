@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from syrupy.assertion import SnapshotAssertion
 
 from .conftest import API, load_fixture, mock_details, platform_snapshot, setup_entry
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
 async def test_binary_sensors(

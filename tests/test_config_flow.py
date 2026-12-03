@@ -14,8 +14,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.patchmon_hass.api import PatchMonSSLError
 from custom_components.patchmon_hass.const import (
@@ -39,6 +37,7 @@ from .conftest import (
     mock_details,
     setup_entry,
 )
+from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 USER_INPUT = {
     CONF_URL: "http://PatchMon.example:3000/api/v1/api/",
