@@ -19,7 +19,7 @@ import logging
 import os
 import socket
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -33,6 +33,9 @@ _LOGGER = logging.getLogger(__name__)
 API_PATH = "/api/v1/api"
 DEFAULT_TIMEOUT = 15
 MAX_PARALLEL_REQUESTS = 4
+# Agent contacts read per host: pings and Docker data come in between the
+# package reports, so a handful would often hold no package report at all.
+REPORTS_LIMIT = 20
 
 
 class PatchMonError(Exception):
@@ -135,6 +138,13 @@ def _opt_int(data: Mapping[str, Any], key: str) -> int | None:
 def _opt_bool(data: Mapping[str, Any], key: str) -> bool | None:
     value = data.get(key)
     return value if isinstance(value, bool) else None
+
+
+def _opt_float(data: Mapping[str, Any], key: str) -> float | None:
+    value = data.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
 
 
 def _require_id(data: Any) -> str:
@@ -282,6 +292,92 @@ class Package:
             category=_opt_str(data, "category"),
             last_checked=_parse_datetime(data.get("last_checked")),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class PackageReport:
+    """One entry of ``GET /hosts/{id}/package_reports``.
+
+    Despite the name, PatchMon lists every agent contact here: package
+    reports, pings, Docker and compliance data, and reports it rejected. The answer
+    does not say which kind an entry is; only accepted package reports have
+    a package count.
+    """
+
+    id: str
+    status: str | None
+    date: datetime | None
+    total_packages: int | None
+    outdated_packages: int | None
+    security_updates: int | None
+    execution_time: float | None
+    error_message: str | None
+
+    @classmethod
+    def from_api(cls, data: Mapping[str, Any]) -> PackageReport:
+        """Build from an API object."""
+        if not isinstance(data.get("id"), str) or "status" not in data:
+            raise PatchMonUnsupportedError("Report entry without id or status")
+        return cls(
+            id=str(data["id"]),
+            status=_opt_str(data, "status"),
+            date=_parse_datetime(data.get("date")),
+            total_packages=_opt_int(data, "total_packages"),
+            outdated_packages=_opt_int(data, "outdated_packages"),
+            security_updates=_opt_int(data, "security_updates"),
+            execution_time=_opt_float(data, "execution_time_seconds"),
+            error_message=_opt_str(data, "error_message"),
+        )
+
+    @property
+    def failed(self) -> bool:
+        """PatchMon rejected what the agent sent."""
+        return self.status == "error"
+
+    @property
+    def accepted(self) -> bool:
+        """An accepted package report (pings and Docker data have no count)."""
+        return self.status == "success" and bool(self.total_packages)
+
+
+def report_problem(reports: Sequence[PackageReport]) -> PackageReport | None:
+    """The newest rejected entry since PatchMon last accepted a package report.
+
+    A ping that succeeds after a rejected report does not end the problem:
+    the agent keeps pinging while no package data arrives.
+    """
+    for report in reports:
+        if report.accepted:
+            return None
+        if report.failed:
+            return report
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class DockerStatus:
+    """The Docker part of ``GET /hosts/{id}/integrations``."""
+
+    enabled: bool
+    containers: int | None
+    volumes: int | None
+    networks: int | None
+
+    @classmethod
+    def from_api(cls, data: Mapping[str, Any]) -> DockerStatus:
+        """Build from an API object; counts only exist while enabled."""
+        enabled = data.get("enabled") is True
+        return cls(
+            enabled=enabled,
+            containers=_opt_int(data, "containers_count") if enabled else None,
+            volumes=_opt_int(data, "volumes_count") if enabled else None,
+            networks=_opt_int(data, "networks_count") if enabled else None,
+        )
+
+
+def _newest_first(report: PackageReport) -> tuple[bool, float]:
+    """Sort key: newest date first, entries without a date last."""
+    return (report.date is None, -report.date.timestamp() if report.date else 0.0)
 
 
 def _describe(err: BaseException) -> str:
@@ -473,3 +569,26 @@ class PatchMonClient:
         return [
             Package.from_api(item) for item in packages if isinstance(item, Mapping)
         ]
+
+    async def get_host_package_reports(
+        self, host_id: str, *, limit: int = REPORTS_LIMIT
+    ) -> list[PackageReport]:
+        """Return the newest agent contacts of one host, newest first."""
+        body = await self._get(
+            _host_path(host_id, "package_reports"), {"limit": str(limit)}
+        )
+        reports = body.get("reports") if isinstance(body, Mapping) else None
+        if not isinstance(reports, list) or not all(
+            isinstance(item, Mapping) for item in reports
+        ):
+            raise PatchMonUnsupportedError("No report list in the answer")
+        return sorted(map(PackageReport.from_api, reports), key=_newest_first)
+
+    async def get_host_docker(self, host_id: str) -> DockerStatus:
+        """Return whether Docker monitoring is on, with its counts."""
+        body = await self._get(_host_path(host_id, "integrations"))
+        integrations = body.get("integrations") if isinstance(body, Mapping) else None
+        if not isinstance(integrations, Mapping):
+            raise PatchMonUnsupportedError("No integration list in the answer")
+        docker = integrations.get("docker")
+        return DockerStatus.from_api(docker if isinstance(docker, Mapping) else {})

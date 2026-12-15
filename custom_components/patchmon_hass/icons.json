@@ -6,6 +6,20 @@
         "state": {
           "on": "mdi:restart-alert"
         }
+      },
+      "report_problem": {
+        "default": "mdi:file-check-outline",
+        "state": {
+          "on": "mdi:file-alert-outline"
+        }
+      }
+    },
+    "event": {
+      "host_event": {
+        "default": "mdi:bell-ring-outline"
+      },
+      "server_event": {
+        "default": "mdi:bell-ring-outline"
       }
     },
     "sensor": {
@@ -28,6 +42,9 @@
       },
       "installed_packages": {
         "default": "mdi:package-variant-closed"
+      },
+      "containers": {
+        "default": "mdi:docker"
       },
       "restart_reason": {
         "default": "mdi:restart-alert"
@@ -73,6 +90,9 @@
     },
     "get_packages": {
       "service": "mdi:package-variant"
+    },
+    "get_reports": {
+      "service": "mdi:file-document-multiple-outline"
     },
     "refresh": {
       "service": "mdi:refresh"

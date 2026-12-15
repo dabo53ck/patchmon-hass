@@ -3,22 +3,25 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
 import probatio as vol
+from homeassistant.components import webhook
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_URL, CONF_VERIFY_SSL
+from homeassistant.const import CONF_URL, CONF_VERIFY_SSL, CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.network import NoURLAvailableError
 from homeassistant.helpers.selector import (
     AreaSelector,
     BooleanSelector,
@@ -49,10 +52,14 @@ from .const import (
     CONF_AREA,
     CONF_HOST_GROUP_NAMES,
     CONF_HOST_GROUPS,
+    CONF_NEW_SECRET,
     CONF_OPTIONAL_ENTITIES,
+    CONF_PUSH,
+    CONF_PUSH_ENABLED,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN_KEY,
     CONF_TOKEN_SECRET,
+    CONF_WEBHOOK_SECRET,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     ENABLE_OPTIONS,
@@ -89,6 +96,33 @@ def _optional_entities_section(options: Mapping[str, Any]) -> section:
         ),
         {"collapsed": False},
     )
+
+
+def _push_section(enabled: bool) -> section:
+    """Push switch plus the request for a new signing secret."""
+    return section(
+        vol.Schema(
+            {
+                vol.Required(CONF_PUSH_ENABLED, default=enabled): BooleanSelector(),
+                vol.Required(CONF_NEW_SECRET, default=False): BooleanSelector(),
+            }
+        ),
+        {"collapsed": not enabled},
+    )
+
+
+def _webhook_url(hass: HomeAssistant, webhook_id: str) -> str:
+    """Address for PatchMon: the local one, as the webhook is local only."""
+    try:
+        return webhook.async_generate_url(
+            hass,
+            webhook_id,
+            allow_external=False,
+            allow_ip=True,
+            prefer_external=False,
+        )
+    except NoURLAvailableError:
+        return webhook.async_generate_path(webhook_id)
 
 
 def _switches(user_input: Mapping[str, Any]) -> dict[str, bool]:
@@ -322,13 +356,16 @@ def _async_apply_enable_option(
 
 
 class PatchMonOptionsFlow(OptionsFlowWithReload):
-    """Polling interval, host group filter, area and optional entities."""
+    """Polling, host group filter, area, optional entities and push."""
 
     def __init__(self) -> None:
         """Start without known group names; the form fills them in."""
         super().__init__()
         # Group ID -> name, as shown in the form.
         self._group_names: dict[str, str] = {}
+        # Options and entry data to store once the push step is confirmed.
+        self._options: dict[str, Any] = {}
+        self._data: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -356,7 +393,18 @@ class PatchMonOptionsFlow(OptionsFlowWithReload):
                     _async_apply_enable_option(
                         self.hass, self.config_entry, option, enabled
                     )
-            return self.async_create_entry(data=options)
+            push = user_input.get(CONF_PUSH, {})
+            options[CONF_PUSH_ENABLED] = bool(push.get(CONF_PUSH_ENABLED, False))
+            if not options[CONF_PUSH_ENABLED]:
+                # ID and secret stay, so PatchMon needs no change when push
+                # is switched on again.
+                return self.async_create_entry(data=options)
+            data = dict(self.config_entry.data)
+            data.setdefault(CONF_WEBHOOK_ID, webhook.async_generate_id())
+            if CONF_WEBHOOK_SECRET not in data or push.get(CONF_NEW_SECRET):
+                data[CONF_WEBHOOK_SECRET] = secrets.token_hex(32)
+            self._options, self._data = options, data
+            return await self.async_step_push()
 
         errors: dict[str, str] = {}
         current: list[str] = list(self.config_entry.options.get(CONF_HOST_GROUPS, []))
@@ -416,6 +464,31 @@ class PatchMonOptionsFlow(OptionsFlowWithReload):
                 vol.Required(CONF_OPTIONAL_ENTITIES): _optional_entities_section(
                     self.config_entry.options
                 ),
+                vol.Required(CONF_PUSH): _push_section(
+                    bool(self.config_entry.options.get(CONF_PUSH_ENABLED, False))
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def async_step_push(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show address and secret for PatchMon; store everything on confirm.
+
+        A new secret is used from then on without a reload: the webhook
+        reads it for every request.
+        """
+        if user_input is not None:
+            if self._data != self.config_entry.data:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, data=self._data
+                )
+            return self.async_create_entry(data=self._options)
+        return self.async_show_form(
+            step_id="push",
+            description_placeholders={
+                "url": _webhook_url(self.hass, self._data[CONF_WEBHOOK_ID]),
+                "secret": self._data[CONF_WEBHOOK_SECRET],
+            },
+        )

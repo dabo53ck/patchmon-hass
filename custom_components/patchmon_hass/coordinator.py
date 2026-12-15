@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterable
+from collections.abc import Awaitable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
@@ -17,9 +17,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import (
+    DockerStatus,
     Host,
     HostInfo,
     HostSystem,
+    PackageReport,
     PatchMonAuthError,
     PatchMonClient,
     PatchMonConnectionError,
@@ -41,6 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Details only change when the agent reports; re-read them at least this often.
 DETAILS_MAX_AGE = timedelta(hours=6)
+# Reason in the debug log when details are read on request.
+FORCE_REASON = "refresh action"
 ISSUE_GROUPS_WITHOUT_HOSTS = "host_groups_without_hosts"
 # The server answers in a way this version does not understand.
 ISSUE_UNSUPPORTED = "unsupported_answer"
@@ -48,12 +52,15 @@ ISSUE_UNSUPPORTED = "unsupported_answer"
 
 @dataclass(frozen=True, slots=True)
 class HostDetails:
-    """``/system`` and ``/info`` of one host, as of one agent report."""
+    """The detail answers of one host, as of one agent report."""
 
     system: HostSystem
     info: HostInfo
     fetched_at: datetime
     last_update: datetime | None
+    # Extras: None when PatchMon did not answer them; the rest still counts.
+    reports: tuple[PackageReport, ...] | None = None
+    docker: DockerStatus | None = None
 
 
 @dataclass(slots=True)
@@ -113,12 +120,18 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
         # Hosts whose details the next update reads in any case (refresh action).
         self._force_all_details = False
         self._force_details: set[str] = set()
+        # Why they are read, for the debug log.
+        self._force_reason = FORCE_REASON
 
-    async def async_refresh_now(self, host_ids: Iterable[str] | None = None) -> None:
+    async def async_refresh_now(
+        self, host_ids: Iterable[str] | None = None, *, reason: str = FORCE_REASON
+    ) -> None:
         """Read the host list now, plus the details of ``host_ids`` (all if None).
 
-        Raises a translated error when the update failed.
+        ``reason`` only shows in the debug log. Raises a translated error when
+        the update failed.
         """
+        self._force_reason = reason
         if host_ids is None:
             self._force_all_details = True
         else:
@@ -143,7 +156,9 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
         # Take the refresh flags over: a refresh asked for meanwhile gets its
         # own update.
         force_all, force = self._force_all_details, self._force_details
+        reason = self._force_reason
         self._force_all_details, self._force_details = False, set()
+        self._force_reason = FORCE_REASON
         try:
             hosts = await self.client.get_hosts(self._host_groups or None)
         except PatchMonAuthError as err:
@@ -185,13 +200,13 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
 
         forced = force_all or bool(force)
         details, unsupported = await self._async_update_details(
-            by_id, None if force_all else force
+            by_id, None if force_all else force, reason
         )
         _LOGGER.debug(
             "%d hosts listed, details available for %d%s%s",
             len(by_id),
             len(details),
-            " (refresh action)" if forced else "",
+            f" ({reason})" if forced else "",
             f"; filter groups without hosts: {', '.join(missing)}" if missing else "",
         )
         self._unsupported_issue(unsupported)
@@ -272,7 +287,10 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
         )
 
     async def _async_update_details(
-        self, hosts: dict[str, Host], force: set[str] | None
+        self,
+        hosts: dict[str, Host],
+        force: set[str] | None,
+        force_reason: str,
     ) -> tuple[dict[str, HostDetails], PatchMonError | None]:
         """Keep fresh details, re-read the others (the client limits parallelism).
 
@@ -288,7 +306,7 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
         for host_id, host in hosts.items():
             known = old.get(host_id)
             if force is None or host_id in force:
-                reason = "refresh action"
+                reason = force_reason
             elif known is None:
                 reason = "no details yet"
             elif known.last_update != host.last_update:
@@ -340,6 +358,32 @@ class PatchMonCoordinator(DataUpdateCoordinator[PatchMonData]):
     async def _async_fetch_details(self, host: Host, now: datetime) -> HostDetails:
         system = await self.client.get_host_system(host.id)
         info = await self.client.get_host_info(host.id)
-        return HostDetails(
-            system=system, info=info, fetched_at=now, last_update=host.last_update
+        reports = await self._async_extra(
+            host, "reports", self.client.get_host_package_reports(host.id)
         )
+        docker = await self._async_extra(
+            host, "Docker status", self.client.get_host_docker(host.id)
+        )
+        return HostDetails(
+            system=system,
+            info=info,
+            fetched_at=now,
+            last_update=host.last_update,
+            reports=tuple(reports) if reports is not None else None,
+            docker=docker,
+        )
+
+    @staticmethod
+    async def _async_extra[T](host: Host, what: str, request: Awaitable[T]) -> T | None:
+        """Answer of an extra endpoint, or None if PatchMon did not give one.
+
+        Only the entities built on it become unavailable. A rejected token
+        still ends the update, as for the other details.
+        """
+        try:
+            return await request
+        except PatchMonAuthError:
+            raise
+        except PatchMonError as err:
+            _LOGGER.debug("Could not read %s of %s: %s", what, host.friendly_name, err)
+            return None

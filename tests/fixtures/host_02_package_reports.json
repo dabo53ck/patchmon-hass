@@ -1,0 +1,28 @@
+{
+  "host_id": "00000000-0000-4000-8000-a00000000002",
+  "reports": [
+    {
+      "date": "2026-11-16T18:17:20Z",
+      "error_message": null,
+      "execution_time_seconds": 1.798240743,
+      "id": "00000000-0000-4000-8000-c00000010201",
+      "outdated_packages": 16,
+      "payload_kb": 545.2001953125,
+      "security_updates": 1,
+      "status": "success",
+      "total_packages": 761
+    },
+    {
+      "date": "2026-11-16T13:17:19Z",
+      "error_message": null,
+      "execution_time_seconds": 0,
+      "id": "00000000-0000-4000-8000-c00000010202",
+      "outdated_packages": 16,
+      "payload_kb": 541.736328125,
+      "security_updates": 1,
+      "status": "success",
+      "total_packages": 761
+    }
+  ],
+  "total": 2
+}

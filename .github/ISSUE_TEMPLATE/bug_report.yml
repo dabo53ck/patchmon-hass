@@ -11,7 +11,8 @@ body:
         - Devices (PatchMon server, hosts added or removed)
         - Sensors (sensors and binary sensors, totals on the server device)
         - Updates (the update entity of each host)
-        - Actions (the get_hosts, get_packages and refresh actions)
+        - Events (event entities and push from PatchMon)
+        - Actions (the get_hosts, get_packages, get_reports and refresh actions)
         - Repairs (messages under Settings → Repairs)
         - Diagnostics (the diagnostics download)
         - Documentation

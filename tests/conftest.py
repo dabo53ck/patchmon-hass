@@ -62,15 +62,19 @@ def mock_config_entry() -> MockConfigEntry:
     )
 
 
+# Detail endpoints read per host, in the order the coordinator reads them.
+DETAIL_PARTS = ("system", "info", "package_reports", "integrations")
+
+
 def host_id(number: int) -> str:
     """ID of host ``number`` (1-4) in the fixtures."""
     return f"00000000-0000-4000-8000-a0000000000{number}"
 
 
 def mock_details(aioclient_mock: AiohttpClientMocker, api: str = API) -> None:
-    """Answer /system and /info of the four fixture hosts (at ``api``)."""
+    """Answer the detail endpoints of the four fixture hosts (at ``api``)."""
     for number in range(1, 5):
-        for part in ("system", "info"):
+        for part in DETAIL_PARTS:
             aioclient_mock.get(
                 f"{api}/hosts/{host_id(number)}/{part}",
                 json=load_fixture(f"host_0{number}_{part}.json"),

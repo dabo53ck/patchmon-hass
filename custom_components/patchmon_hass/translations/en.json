@@ -26,7 +26,8 @@
               "enable_update_entity": "Updates (update entity with the package list)",
               "enable_running_kernel": "Running kernel",
               "enable_installed_kernel": "Installed kernel",
-              "enable_installed_packages": "Installed packages"
+              "enable_installed_packages": "Installed packages",
+              "enable_containers": "Containers (hosts with Docker monitoring)"
             }
           }
         }
@@ -102,10 +103,27 @@
               "enable_update_entity": "Updates (update entity with the package list)",
               "enable_running_kernel": "Running kernel",
               "enable_installed_kernel": "Installed kernel",
-              "enable_installed_packages": "Installed packages"
+              "enable_installed_packages": "Installed packages",
+              "enable_containers": "Containers (hosts with Docker monitoring)"
+            }
+          },
+          "push": {
+            "name": "Push from PatchMon",
+            "description": "PatchMon sends its alerts to Home Assistant as they happen, and the server device and every host get an Event entity. After an alert, Home Assistant reads the host again instead of waiting for the next poll.",
+            "data": {
+              "push_enabled": "Receive alerts from PatchMon",
+              "new_secret": "Create a new signing secret"
+            },
+            "data_description": {
+              "push_enabled": "After saving, the next page shows the address and the signing secret to enter in PatchMon.",
+              "new_secret": "The old secret stops working at once, so enter the new one in PatchMon."
             }
           }
         }
+      },
+      "push": {
+        "title": "Push from PatchMon",
+        "description": "Copy the address and the signing secret, then submit this page. Home Assistant only accepts events after that. While push is on, the options show both again.\n\n- URL: `{url}`\n- Signing secret: `{secret}`\n\nIn PatchMon:\n\n1. Open **Reporting → Destinations → Add destination**, choose **Webhook** and enter the URL and the signing secret.\n2. Press **Test**. The Event entity of the PatchMon server device then shows *Test notification*.\n3. Under **Event Rules → Add route**, choose which events go to this destination.\n\nHome Assistant only accepts these requests from the local network. If PatchMon reaches Home Assistant under another address, keep the path `/api/webhook/…` and replace only the start."
       }
     },
     "error": {
@@ -142,6 +160,113 @@
             }
           }
         }
+      },
+      "report_problem": {
+        "name": "Report problem",
+        "state_attributes": {
+          "error_message": {
+            "name": "Error message"
+          },
+          "rejected_at": {
+            "name": "Rejected at"
+          }
+        }
+      }
+    },
+    "event": {
+      "host_event": {
+        "name": "Event",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event type",
+            "state": {
+              "host_down": "Agent down",
+              "host_recovered": "Agent recovered",
+              "host_security_updates_exceeded": "Security updates above threshold",
+              "host_security_updates_resolved": "Security updates back below threshold",
+              "host_pending_updates_exceeded": "Pending updates above threshold",
+              "host_pending_updates_resolved": "Pending updates back below threshold",
+              "patch_run_started": "Patch run started",
+              "patch_run_completed": "Patch run completed",
+              "patch_run_failed": "Patch run failed",
+              "patch_run_cancelled": "Patch run cancelled",
+              "patch_run_approved": "Patch run approved",
+              "patch_reboot_required": "Restart required after patching",
+              "container_started": "Container started",
+              "container_stopped": "Container stopped",
+              "container_image_update_available": "Container image update available",
+              "compliance_scan_completed": "Compliance scan completed",
+              "compliance_scan_failed": "Compliance scan failed",
+              "ssh_session_started": "SSH session started",
+              "rdp_session_started": "RDP session started"
+            }
+          },
+          "severity": {
+            "name": "Severity",
+            "state": {
+              "informational": "Informational",
+              "warning": "Warning",
+              "error": "Error",
+              "critical": "Critical"
+            }
+          },
+          "title": {
+            "name": "Title"
+          },
+          "message": {
+            "name": "Message"
+          },
+          "container_name": {
+            "name": "Container"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
+      },
+      "server_event": {
+        "name": "Event",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event type",
+            "state": {
+              "host_enrolled": "Host enrolled",
+              "host_deleted": "Host deleted",
+              "server_update": "Server update",
+              "agent_update": "Agent update",
+              "user_login": "User login",
+              "user_login_failed": "Failed login",
+              "account_locked": "Account locked",
+              "sso_fallback_login": "Password login during SSO outage",
+              "sso_fallback_refused": "Password login refused during SSO outage",
+              "user_created": "User created",
+              "user_role_changed": "User role changed",
+              "user_tfa_disabled": "Two-factor authentication turned off",
+              "test": "Test notification"
+            }
+          },
+          "severity": {
+            "name": "Severity",
+            "state": {
+              "informational": "Informational",
+              "warning": "Warning",
+              "error": "Error",
+              "critical": "Critical"
+            }
+          },
+          "title": {
+            "name": "Title"
+          },
+          "message": {
+            "name": "Message"
+          },
+          "container_name": {
+            "name": "Container"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
       }
     },
     "sensor": {
@@ -164,6 +289,9 @@
       },
       "installed_packages": {
         "name": "Installed packages"
+      },
+      "containers": {
+        "name": "Containers"
       },
       "restart_reason": {
         "name": "Restart reason"
@@ -305,6 +433,20 @@
         "include_descriptions": {
           "name": "Include descriptions",
           "description": "Add the package descriptions; makes the answer much longer."
+        }
+      }
+    },
+    "get_reports": {
+      "name": "Get reports",
+      "description": "Reads the newest agent contacts of one host from PatchMon: package reports, pings and reports PatchMon rejected.",
+      "fields": {
+        "device_id": {
+          "name": "Host",
+          "description": "The host device."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "At most this many entries (PatchMon allows up to 100)."
         }
       }
     },

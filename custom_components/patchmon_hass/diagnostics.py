@@ -1,7 +1,7 @@
 """Diagnostics for PatchMon: per entry and per device.
 
-The server address, the token, host names, IP addresses and machine IDs
-are redacted. Errors are reported by type only, because their texts can
+The server address, the token, the webhook ID and signing secret, host
+names, IP addresses and machine IDs are redacted. Errors are reported by type only, because their texts can
 contain the server address.
 """
 
@@ -12,19 +12,22 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_URL
+from homeassistant.const import CONF_URL, CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from . import PatchMonConfigEntry
-from .const import CONF_TOKEN_KEY, CONF_TOKEN_SECRET, DOMAIN
+from .const import CONF_TOKEN_KEY, CONF_TOKEN_SECRET, CONF_WEBHOOK_SECRET, DOMAIN
 from .coordinator import PatchMonCoordinator
+from .push import LOCAL_ONLY
 
 TO_REDACT = {
     CONF_URL,
     CONF_TOKEN_KEY,
     CONF_TOKEN_SECRET,
+    CONF_WEBHOOK_ID,
+    CONF_WEBHOOK_SECRET,
     "friendly_name",
     "hostname",
     "ip",
@@ -72,6 +75,20 @@ def _host(coordinator: PatchMonCoordinator, host_id: str) -> dict[str, Any]:
     )
 
 
+def _push(entry: PatchMonConfigEntry) -> dict[str, Any]:
+    push = entry.runtime_data.push
+    if push is None:
+        return {"enabled": False}
+    last = push.last_event
+    return {
+        "enabled": True,
+        "local_only": LOCAL_ONLY,
+        "received": push.received,
+        "rejected": push.rejected,
+        "last_event": _plain(asdict(last)) if last else None,
+    }
+
+
 def _entry(entry: PatchMonConfigEntry) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     data = coordinator.data
@@ -90,6 +107,7 @@ def _entry(entry: PatchMonConfigEntry) -> dict[str, Any]:
             "complete": data.complete,
             "groups_without_hosts": list(data.groups_without_hosts),
         },
+        "push": _push(entry),
     }
 
 

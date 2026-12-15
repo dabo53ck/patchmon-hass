@@ -14,6 +14,13 @@ kept as they are. The four hosts cover: up to date but restart required
 (kernel mismatch), security updates plus restart required, normal updates
 only, and a single security update.
 
+`host_NN_package_reports.json` and `host_NN_integrations.json` follow the
+shape of real 2.1.8 answers with made-up values. PatchMon lists every agent
+contact in the package reports (pings and Docker data too, without a package
+count); host 03 has two rejected reports with the error text PatchMon uses for
+an empty package list, followed by a successful ping. Host 04 has no entries
+yet. Hosts 01 and 04 have Docker enabled.
+
 | File | Endpoint |
 | --- | --- |
 | `hosts.json` | `GET /hosts?include=stats` |
@@ -21,4 +28,6 @@ only, and a single security update.
 | `host_NN_system.json` | `GET /hosts/{id}/system` |
 | `host_NN_info.json` | `GET /hosts/{id}/info` |
 | `host_NN_packages.json` | `GET /hosts/{id}/packages?updates_only=true` |
+| `host_NN_package_reports.json` | `GET /hosts/{id}/package_reports?limit=20` |
+| `host_NN_integrations.json` | `GET /hosts/{id}/integrations` |
 | `error_401.json`, `error_404.json` | error bodies |

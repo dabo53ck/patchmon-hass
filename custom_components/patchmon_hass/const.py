@@ -27,7 +27,15 @@ ENABLE_OPTIONS: Final[dict[str, tuple[str, str]]] = {
     "enable_running_kernel": ("sensor", "running_kernel"),
     "enable_installed_kernel": ("sensor", "installed_kernel"),
     "enable_installed_packages": ("sensor", "installed_packages"),
+    "enable_containers": ("sensor", "containers"),
 }
+
+# Push from PatchMon: the switch is an option, the webhook ID and the signing
+# secret live in the entry data (``CONF_WEBHOOK_ID`` from homeassistant.const).
+CONF_PUSH: Final = "push"  # section of the options form
+CONF_PUSH_ENABLED: Final = "push_enabled"
+CONF_NEW_SECRET: Final = "new_secret"  # form only, never stored
+CONF_WEBHOOK_SECRET: Final = "webhook_secret"
 
 DEFAULT_SCAN_INTERVAL: Final = 5  # minutes
 MIN_SCAN_INTERVAL: Final = 1
@@ -39,6 +47,7 @@ UPDATE_STATES: Final = ["up_to_date", "updates_pending", "security_required"]
 # Actions
 SERVICE_GET_HOSTS: Final = "get_hosts"
 SERVICE_GET_PACKAGES: Final = "get_packages"
+SERVICE_GET_REPORTS: Final = "get_reports"
 SERVICE_REFRESH: Final = "refresh"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
 ATTR_DEVICE_ID: Final = "device_id"
@@ -51,3 +60,5 @@ ATTR_LIMIT: Final = "limit"
 ATTR_INCLUDE_DESCRIPTIONS: Final = "include_descriptions"
 DEFAULT_PACKAGE_LIMIT: Final = 50
 MAX_PACKAGE_LIMIT: Final = 1000
+DEFAULT_REPORT_LIMIT: Final = 10
+MAX_REPORT_LIMIT: Final = 100  # PatchMon's own maximum

@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
-from homeassistant.const import STATE_UNKNOWN
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from syrupy.assertion import SnapshotAssertion
 
-from .conftest import API, load_fixture, mock_details, platform_snapshot, setup_entry
+from .conftest import (
+    API,
+    host_id,
+    load_fixture,
+    mock_details,
+    platform_snapshot,
+    setup_entry,
+)
 from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
@@ -44,3 +51,45 @@ async def test_old_server_and_overdue(
     overdue = hass.states.get("binary_sensor.host_02_reporting")
     assert overdue.state == "off"
     assert overdue.attributes["reporting_state"] == "overdue"
+
+
+async def test_report_problem(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """On after rejected reports, even with a successful ping after them."""
+    await setup_entry(hass, mock_config_entry)
+
+    problem = hass.states.get("binary_sensor.host_03_report_problem")
+    assert problem.state == "on"
+    assert problem.attributes["error_message"] == (
+        "sections claims 'packages' but packages array is empty"
+    )
+    assert problem.attributes["rejected_at"] == "2026-11-16T18:53:24+00:00"
+    ok = hass.states.get("binary_sensor.host_01_report_problem")
+    assert ok.state == "off"
+    assert "error_message" not in ok.attributes
+    # No entries yet: nothing was rejected.
+    assert hass.states.get("binary_sensor.host_04_report_problem").state == "off"
+
+
+async def test_report_problem_unavailable_without_reports(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Without an answer for the reports the sensor is unavailable."""
+    aioclient_mock.get(f"{API}/hosts", json=load_fixture("hosts.json"))
+    aioclient_mock.get(f"{API}/hosts/{host_id(3)}/package_reports", status=500)
+    mock_details(aioclient_mock)
+
+    await setup_entry(hass, mock_config_entry)
+
+    assert (
+        hass.states.get("binary_sensor.host_03_report_problem").state
+        == STATE_UNAVAILABLE
+    )
+    assert hass.states.get("binary_sensor.host_03_restart_required").state != (
+        STATE_UNAVAILABLE
+    )

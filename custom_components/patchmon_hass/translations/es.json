@@ -26,7 +26,8 @@
               "enable_update_entity": "Actualizaciones (entidad de actualización con la lista de paquetes)",
               "enable_running_kernel": "Kernel en ejecución",
               "enable_installed_kernel": "Kernel instalado",
-              "enable_installed_packages": "Paquetes instalados"
+              "enable_installed_packages": "Paquetes instalados",
+              "enable_containers": "Contenedores (hosts con supervisión de Docker)"
             }
           }
         }
@@ -102,10 +103,27 @@
               "enable_update_entity": "Actualizaciones (entidad de actualización con la lista de paquetes)",
               "enable_running_kernel": "Kernel en ejecución",
               "enable_installed_kernel": "Kernel instalado",
-              "enable_installed_packages": "Paquetes instalados"
+              "enable_installed_packages": "Paquetes instalados",
+              "enable_containers": "Contenedores (hosts con supervisión de Docker)"
+            }
+          },
+          "push": {
+            "name": "Push desde PatchMon",
+            "description": "PatchMon envía sus alertas a Home Assistant en cuanto ocurren y el servidor PatchMon y cada host reciben una entidad de evento. Tras una alerta, Home Assistant vuelve a leer el host en lugar de esperar a la siguiente consulta.",
+            "data": {
+              "push_enabled": "Recibir alertas de PatchMon",
+              "new_secret": "Crear un nuevo secreto de firma"
+            },
+            "data_description": {
+              "push_enabled": "Después de guardar, la página siguiente muestra la dirección y el secreto de firma que debes introducir en PatchMon.",
+              "new_secret": "El secreto anterior deja de funcionar al instante, así que introduce el nuevo en PatchMon."
             }
           }
         }
+      },
+      "push": {
+        "title": "Push desde PatchMon",
+        "description": "Copia la dirección y el secreto de firma y después envía esta página. Home Assistant solo acepta eventos a partir de ese momento. Mientras push esté activado, las opciones vuelven a mostrar ambos.\n\n- URL: `{url}`\n- Signing secret: `{secret}`\n\nEn PatchMon:\n\n1. Abre **Reporting → Destinations → Add destination**, elige **Webhook** e introduce la URL y el secreto de firma.\n2. Pulsa **Test**. La entidad de evento del dispositivo del servidor PatchMon muestra entonces *Notificación de prueba*.\n3. En **Event Rules → Add route**, elige qué eventos van a este destino.\n\nHome Assistant solo acepta estas solicitudes desde la red local. Si PatchMon llega a Home Assistant con otra dirección, conserva la ruta `/api/webhook/…` y sustituye solo el principio."
       }
     },
     "error": {
@@ -142,6 +160,113 @@
             }
           }
         }
+      },
+      "report_problem": {
+        "name": "Problema con el informe",
+        "state_attributes": {
+          "error_message": {
+            "name": "Mensaje de error"
+          },
+          "rejected_at": {
+            "name": "Rechazado el"
+          }
+        }
+      }
+    },
+    "event": {
+      "host_event": {
+        "name": "Evento",
+        "state_attributes": {
+          "event_type": {
+            "name": "Tipo de evento",
+            "state": {
+              "host_down": "Agente caído",
+              "host_recovered": "Agente recuperado",
+              "host_security_updates_exceeded": "Actualizaciones de seguridad por encima del umbral",
+              "host_security_updates_resolved": "Actualizaciones de seguridad de nuevo por debajo del umbral",
+              "host_pending_updates_exceeded": "Actualizaciones pendientes por encima del umbral",
+              "host_pending_updates_resolved": "Actualizaciones pendientes de nuevo por debajo del umbral",
+              "patch_run_started": "Parcheo iniciado",
+              "patch_run_completed": "Parcheo completado",
+              "patch_run_failed": "Parcheo fallido",
+              "patch_run_cancelled": "Parcheo cancelado",
+              "patch_run_approved": "Parcheo aprobado",
+              "patch_reboot_required": "Reinicio necesario tras el parcheo",
+              "container_started": "Contenedor iniciado",
+              "container_stopped": "Contenedor detenido",
+              "container_image_update_available": "Actualización de imagen de contenedor disponible",
+              "compliance_scan_completed": "Análisis de cumplimiento completado",
+              "compliance_scan_failed": "Análisis de cumplimiento fallido",
+              "ssh_session_started": "Sesión SSH iniciada",
+              "rdp_session_started": "Sesión RDP iniciada"
+            }
+          },
+          "severity": {
+            "name": "Gravedad",
+            "state": {
+              "informational": "Informativo",
+              "warning": "Advertencia",
+              "error": "Error",
+              "critical": "Crítico"
+            }
+          },
+          "title": {
+            "name": "Título"
+          },
+          "message": {
+            "name": "Mensaje"
+          },
+          "container_name": {
+            "name": "Contenedor"
+          },
+          "image_name": {
+            "name": "Imagen"
+          }
+        }
+      },
+      "server_event": {
+        "name": "Evento",
+        "state_attributes": {
+          "event_type": {
+            "name": "Tipo de evento",
+            "state": {
+              "host_enrolled": "Host registrado",
+              "host_deleted": "Host eliminado",
+              "server_update": "Actualización del servidor",
+              "agent_update": "Actualización del agente",
+              "user_login": "Inicio de sesión",
+              "user_login_failed": "Inicio de sesión fallido",
+              "account_locked": "Cuenta bloqueada",
+              "sso_fallback_login": "Inicio de sesión con contraseña durante caída de SSO",
+              "sso_fallback_refused": "Inicio de sesión con contraseña rechazado durante caída de SSO",
+              "user_created": "Usuario creado",
+              "user_role_changed": "Rol de usuario cambiado",
+              "user_tfa_disabled": "Autenticación de dos factores desactivada",
+              "test": "Notificación de prueba"
+            }
+          },
+          "severity": {
+            "name": "Gravedad",
+            "state": {
+              "informational": "Informativo",
+              "warning": "Advertencia",
+              "error": "Error",
+              "critical": "Crítico"
+            }
+          },
+          "title": {
+            "name": "Título"
+          },
+          "message": {
+            "name": "Mensaje"
+          },
+          "container_name": {
+            "name": "Contenedor"
+          },
+          "image_name": {
+            "name": "Imagen"
+          }
+        }
       }
     },
     "sensor": {
@@ -164,6 +289,9 @@
       },
       "installed_packages": {
         "name": "Paquetes instalados"
+      },
+      "containers": {
+        "name": "Contenedores"
       },
       "restart_reason": {
         "name": "Motivo del reinicio"
@@ -305,6 +433,20 @@
         "include_descriptions": {
           "name": "Incluir descripciones",
           "description": "Añade las descripciones de los paquetes; la respuesta es mucho más larga."
+        }
+      }
+    },
+    "get_reports": {
+      "name": "Obtener informes",
+      "description": "Lee de PatchMon los contactos más recientes del agente de un host: informes de paquetes, pings e informes que PatchMon rechazó.",
+      "fields": {
+        "device_id": {
+          "name": "Host",
+          "description": "El dispositivo del host."
+        },
+        "limit": {
+          "name": "Límite",
+          "description": "Como máximo este número de entradas (PatchMon permite hasta 100)."
         }
       }
     },

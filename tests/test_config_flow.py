@@ -9,21 +9,26 @@ from unittest.mock import patch
 import pytest
 import yarl
 from homeassistant.config_entries import SOURCE_USER
-from homeassistant.const import CONF_URL, CONF_VERIFY_SSL
+from homeassistant.const import CONF_URL, CONF_VERIFY_SSL, CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.network import NoURLAvailableError
 
 from custom_components.patchmon_hass.api import PatchMonSSLError
 from custom_components.patchmon_hass.const import (
     CONF_AREA,
     CONF_HOST_GROUP_NAMES,
     CONF_HOST_GROUPS,
+    CONF_NEW_SECRET,
     CONF_OPTIONAL_ENTITIES,
+    CONF_PUSH,
+    CONF_PUSH_ENABLED,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN_KEY,
     CONF_TOKEN_SECRET,
+    CONF_WEBHOOK_SECRET,
     DOMAIN,
     ENABLE_OPTIONS,
 )
@@ -483,6 +488,7 @@ async def test_options_flow(
             CONF_HOST_GROUPS: ["00000000-0000-4000-8000-b00000000001"],
             CONF_AREA: area.id,
             CONF_OPTIONAL_ENTITIES: {"enable_running_kernel": True},
+            CONF_PUSH: {},
         },
     )
     await hass.async_block_till_done()
@@ -496,6 +502,7 @@ async def test_options_flow(
         CONF_AREA: area.id,
         **dict.fromkeys(ENABLE_OPTIONS, False),
         "enable_running_kernel": True,
+        CONF_PUSH_ENABLED: False,
     }
     # Reloaded with the new filter
     lists = _host_list_calls(mock_hosts)
@@ -527,13 +534,15 @@ async def test_options_flow_server_unreachable(
     ]
 
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_SCAN_INTERVAL: 7, CONF_OPTIONAL_ENTITIES: {}}
+        result["flow_id"],
+        {CONF_SCAN_INTERVAL: 7, CONF_OPTIONAL_ENTITIES: {}, CONF_PUSH: {}},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {
         CONF_SCAN_INTERVAL: 7,
         CONF_HOST_GROUPS: ["gone-group-id"],
         **dict.fromkeys(ENABLE_OPTIONS, False),
+        CONF_PUSH_ENABLED: False,
     }
 
 
@@ -567,6 +576,7 @@ async def test_options_flow_deleted_group_keeps_name(
             CONF_SCAN_INTERVAL: 5,
             CONF_HOST_GROUPS: ["gone-group-id"],
             CONF_OPTIONAL_ENTITIES: {},
+            CONF_PUSH: {},
         },
     )
     await hass.async_block_till_done()
@@ -589,6 +599,7 @@ async def _save_options(
                 **dict.fromkeys(ENABLE_OPTIONS, False),
                 **switches,
             },
+            CONF_PUSH: {},
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -691,3 +702,119 @@ async def test_user_flow_with_optional_entities(
     assert result["options"]["enable_update_entity"] is True
     assert _disabled(entity_registry, "update", "updates") == [False] * 4
     assert _disabled(entity_registry, "sensor", "running_kernel") == [True] * 4
+
+
+async def _options_push(
+    hass: HomeAssistant, entry: MockConfigEntry, push: dict[str, bool]
+) -> dict[str, Any]:
+    """Open the options and submit them with the given push section."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert CONF_PUSH in result["data_schema"].schema
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_SCAN_INTERVAL: 5, CONF_OPTIONAL_ENTITIES: {}, CONF_PUSH: push},
+    )
+
+
+async def test_options_switch_push_on(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """Switching push on creates a webhook ID and secret and shows them."""
+    hass.config.internal_url = "http://192.0.2.5:8123"
+    await setup_entry(hass, mock_config_entry)
+
+    result = await _options_push(
+        hass, mock_config_entry, {CONF_PUSH_ENABLED: True, CONF_NEW_SECRET: False}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "push"
+    placeholders = result["description_placeholders"]
+    # Nothing is stored before the user confirms.
+    assert CONF_WEBHOOK_ID not in mock_config_entry.data
+    webhook_id = placeholders["url"].removeprefix("http://192.0.2.5:8123/api/webhook/")
+    assert len(webhook_id) == 64
+    assert len(placeholders["secret"]) == 64
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options[CONF_PUSH_ENABLED] is True
+    assert mock_config_entry.data[CONF_WEBHOOK_ID] == webhook_id
+    assert mock_config_entry.data[CONF_WEBHOOK_SECRET] == placeholders["secret"]
+    # Reloaded with push on.
+    assert mock_config_entry.runtime_data.push is not None
+    assert hass.states.get("event.host_01_event") is not None
+
+
+async def test_options_push_keeps_or_renews_secret(
+    hass: HomeAssistant, mock_hosts: AiohttpClientMocker
+) -> None:
+    """Saving again shows the same address; a new secret only on request."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=URL,
+        data={**ENTRY_DATA, CONF_WEBHOOK_ID: "a" * 64, CONF_WEBHOOK_SECRET: "old"},
+        options={CONF_PUSH_ENABLED: True},
+    )
+    await setup_entry(hass, entry)
+
+    result = await _options_push(
+        hass, entry, {CONF_PUSH_ENABLED: True, CONF_NEW_SECRET: False}
+    )
+    assert result["description_placeholders"]["url"].endswith(
+        "/api/webhook/" + "a" * 64
+    )
+    assert result["description_placeholders"]["secret"] == "old"
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    # Changed options reload the entry in the background; let it finish.
+    await hass.async_block_till_done()
+    assert entry.data[CONF_WEBHOOK_SECRET] == "old"
+
+    # Without any known address of Home Assistant only the path is shown.
+    with patch(
+        "homeassistant.components.webhook.get_url",
+        side_effect=NoURLAvailableError,
+    ):
+        result = await _options_push(
+            hass, entry, {CONF_PUSH_ENABLED: True, CONF_NEW_SECRET: False}
+        )
+    assert result["description_placeholders"]["url"] == "/api/webhook/" + "a" * 64
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    result = await _options_push(
+        hass, entry, {CONF_PUSH_ENABLED: True, CONF_NEW_SECRET: True}
+    )
+    new_secret = result["description_placeholders"]["secret"]
+    assert new_secret != "old"
+    assert entry.data[CONF_WEBHOOK_SECRET] == "old"
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.data[CONF_WEBHOOK_SECRET] == new_secret
+    assert entry.data[CONF_WEBHOOK_ID] == "a" * 64
+
+
+async def test_options_switch_push_off(
+    hass: HomeAssistant, mock_hosts: AiohttpClientMocker
+) -> None:
+    """Switching push off saves at once and keeps ID and secret for later."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=URL,
+        data={**ENTRY_DATA, CONF_WEBHOOK_ID: "a" * 64, CONF_WEBHOOK_SECRET: "old"},
+        options={CONF_PUSH_ENABLED: True},
+    )
+    await setup_entry(hass, entry)
+
+    result = await _options_push(
+        hass, entry, {CONF_PUSH_ENABLED: False, CONF_NEW_SECRET: True}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_PUSH_ENABLED] is False
+    assert entry.data[CONF_WEBHOOK_SECRET] == "old"
+    assert entry.runtime_data.push is None

@@ -5,6 +5,7 @@
   "codeowners": ["@dabo53ck"],
   "config_flow": true,
   "connectivity": ["network"],
+  "dependencies": ["webhook"],
   "documentation": "https://github.com/dabo53ck/patchmon-hass",
   "integration_type": "hub",
   "iot_class": "local_polling",

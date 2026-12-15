@@ -58,6 +58,22 @@ get_packages:
       selector:
         boolean:
 
+get_reports:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: patchmon_hass
+    limit:
+      required: false
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+
 refresh:
   fields:
     device_id:

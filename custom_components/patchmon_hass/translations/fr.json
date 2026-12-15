@@ -26,7 +26,8 @@
               "enable_update_entity": "Mises à jour (entité de mise à jour avec la liste des paquets)",
               "enable_running_kernel": "Noyau en cours d'exécution",
               "enable_installed_kernel": "Noyau installé",
-              "enable_installed_packages": "Paquets installés"
+              "enable_installed_packages": "Paquets installés",
+              "enable_containers": "Conteneurs (hôtes avec surveillance Docker)"
             }
           }
         }
@@ -102,10 +103,27 @@
               "enable_update_entity": "Mises à jour (entité de mise à jour avec la liste des paquets)",
               "enable_running_kernel": "Noyau en cours d'exécution",
               "enable_installed_kernel": "Noyau installé",
-              "enable_installed_packages": "Paquets installés"
+              "enable_installed_packages": "Paquets installés",
+              "enable_containers": "Conteneurs (hôtes avec surveillance Docker)"
+            }
+          },
+          "push": {
+            "name": "Push depuis PatchMon",
+            "description": "PatchMon envoie ses alertes à Home Assistant dès qu'elles surviennent, et le serveur PatchMon et chaque hôte reçoivent une entité d'événement. Après une alerte, Home Assistant relit l'hôte au lieu d'attendre la prochaine interrogation.",
+            "data": {
+              "push_enabled": "Recevoir les alertes de PatchMon",
+              "new_secret": "Créer un nouveau secret de signature"
+            },
+            "data_description": {
+              "push_enabled": "Après l'enregistrement, la page suivante affiche l'adresse et le secret de signature à saisir dans PatchMon.",
+              "new_secret": "L'ancien secret cesse aussitôt de fonctionner : saisissez le nouveau dans PatchMon."
             }
           }
         }
+      },
+      "push": {
+        "title": "Push depuis PatchMon",
+        "description": "Copiez l'adresse et le secret de signature, puis validez cette page. Home Assistant n'accepte les événements qu'à partir de ce moment. Tant que le push est activé, les options les affichent à nouveau.\n\n- URL : `{url}`\n- Signing secret : `{secret}`\n\nDans PatchMon :\n\n1. Ouvrez **Reporting → Destinations → Add destination**, choisissez **Webhook** et saisissez l'URL et le secret de signature.\n2. Appuyez sur **Test**. L'entité d'événement de l'appareil du serveur PatchMon affiche alors *Notification de test*.\n3. Sous **Event Rules → Add route**, choisissez les événements envoyés à cette destination.\n\nHome Assistant n'accepte ces requêtes que depuis le réseau local. Si PatchMon joint Home Assistant à une autre adresse, gardez le chemin `/api/webhook/…` et remplacez seulement le début."
       }
     },
     "error": {
@@ -142,6 +160,113 @@
             }
           }
         }
+      },
+      "report_problem": {
+        "name": "Problème de rapport",
+        "state_attributes": {
+          "error_message": {
+            "name": "Message d'erreur"
+          },
+          "rejected_at": {
+            "name": "Rejeté le"
+          }
+        }
+      }
+    },
+    "event": {
+      "host_event": {
+        "name": "Événement",
+        "state_attributes": {
+          "event_type": {
+            "name": "Type d'événement",
+            "state": {
+              "host_down": "Agent hors ligne",
+              "host_recovered": "Agent rétabli",
+              "host_security_updates_exceeded": "Mises à jour de sécurité au-dessus du seuil",
+              "host_security_updates_resolved": "Mises à jour de sécurité de nouveau sous le seuil",
+              "host_pending_updates_exceeded": "Mises à jour en attente au-dessus du seuil",
+              "host_pending_updates_resolved": "Mises à jour en attente de nouveau sous le seuil",
+              "patch_run_started": "Exécution de correctifs démarrée",
+              "patch_run_completed": "Exécution de correctifs terminée",
+              "patch_run_failed": "Exécution de correctifs échouée",
+              "patch_run_cancelled": "Exécution de correctifs annulée",
+              "patch_run_approved": "Exécution de correctifs approuvée",
+              "patch_reboot_required": "Redémarrage requis après les correctifs",
+              "container_started": "Conteneur démarré",
+              "container_stopped": "Conteneur arrêté",
+              "container_image_update_available": "Mise à jour d'image de conteneur disponible",
+              "compliance_scan_completed": "Analyse de conformité terminée",
+              "compliance_scan_failed": "Analyse de conformité échouée",
+              "ssh_session_started": "Session SSH ouverte",
+              "rdp_session_started": "Session RDP ouverte"
+            }
+          },
+          "severity": {
+            "name": "Gravité",
+            "state": {
+              "informational": "Information",
+              "warning": "Avertissement",
+              "error": "Erreur",
+              "critical": "Critique"
+            }
+          },
+          "title": {
+            "name": "Titre"
+          },
+          "message": {
+            "name": "Message"
+          },
+          "container_name": {
+            "name": "Conteneur"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
+      },
+      "server_event": {
+        "name": "Événement",
+        "state_attributes": {
+          "event_type": {
+            "name": "Type d'événement",
+            "state": {
+              "host_enrolled": "Hôte enregistré",
+              "host_deleted": "Hôte supprimé",
+              "server_update": "Mise à jour du serveur",
+              "agent_update": "Mise à jour de l'agent",
+              "user_login": "Connexion",
+              "user_login_failed": "Échec de connexion",
+              "account_locked": "Compte verrouillé",
+              "sso_fallback_login": "Connexion par mot de passe pendant une panne SSO",
+              "sso_fallback_refused": "Connexion par mot de passe refusée pendant une panne SSO",
+              "user_created": "Utilisateur créé",
+              "user_role_changed": "Rôle d'utilisateur modifié",
+              "user_tfa_disabled": "Authentification à deux facteurs désactivée",
+              "test": "Notification de test"
+            }
+          },
+          "severity": {
+            "name": "Gravité",
+            "state": {
+              "informational": "Information",
+              "warning": "Avertissement",
+              "error": "Erreur",
+              "critical": "Critique"
+            }
+          },
+          "title": {
+            "name": "Titre"
+          },
+          "message": {
+            "name": "Message"
+          },
+          "container_name": {
+            "name": "Conteneur"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
       }
     },
     "sensor": {
@@ -164,6 +289,9 @@
       },
       "installed_packages": {
         "name": "Paquets installés"
+      },
+      "containers": {
+        "name": "Conteneurs"
       },
       "restart_reason": {
         "name": "Raison du redémarrage"
@@ -305,6 +433,20 @@
         "include_descriptions": {
           "name": "Inclure les descriptions",
           "description": "Ajoute les descriptions des paquets ; la réponse devient beaucoup plus longue."
+        }
+      }
+    },
+    "get_reports": {
+      "name": "Obtenir les rapports",
+      "description": "Lit dans PatchMon les derniers contacts de l'agent d'un hôte : rapports de paquets, pings et rapports refusés par PatchMon.",
+      "fields": {
+        "device_id": {
+          "name": "Hôte",
+          "description": "L’appareil de l’hôte."
+        },
+        "limit": {
+          "name": "Limite",
+          "description": "Au maximum ce nombre d'entrées (PatchMon en autorise jusqu'à 100)."
         }
       }
     },
