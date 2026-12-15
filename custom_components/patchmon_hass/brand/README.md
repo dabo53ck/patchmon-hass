@@ -1,8 +1,12 @@
 # Brand assets
 
-The mark: a house (Home Assistant) holding a "Pac" shape with a dark eye, a nod
-to the PatchMon logo, in Home Assistant blue.
-It is an original drawing, not the PatchMon logo itself.
+The mark: a house in the shape of the Home Assistant logo (no eaves, rounded
+corners) holding a "Pac" shape with a dark eye, a nod to the PatchMon logo, in
+Home Assistant blue.
+It is an original drawing, not the PatchMon logo itself. The rounded corners
+come from the stroke (`stroke-width="42"`, `stroke-linejoin="round"`) around
+the house outline; the Pac is drawn at radius 46 and scaled by 1.12 around its
+centre.
 
 | Light | Dark | |
 | --- | --- | --- |

@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The logo has the house shape of the Home Assistant logo, with a slightly
+  larger Pac.
 - README: chapters in a fixed order, a short feature list, screenshots of a
   host device in light and dark, installation and removal through the
   Marketplace (HACS), and manual installation.
