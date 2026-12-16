@@ -311,8 +311,8 @@ anything should also watch the sensors.
      </picture>
    </p>
 
-4. Select **Test** next to the new destination. The Event entity of the
-   **PatchMon** device shows *Test notification*.
+4. Select **Test** next to the new destination. In Home Assistant, the
+   Event entity of the **PatchMon** device shows *Test notification*.
 5. Under **Event Rules**, select **Add event rule**. Select the new
    destination and the events Home Assistant should receive (**All
    events** sends everything), then select **Add**.

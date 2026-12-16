@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Each push setup step says whether it happens in PatchMon or in Home
+  Assistant.
+
 ## [v0.2.0-rc.2] - 2026-12-16
 
 ### Changed

@@ -123,7 +123,7 @@
       },
       "push": {
         "title": "Push depuis PatchMon",
-        "description": "Le push est activé. PatchMon a besoin de ces deux valeurs :\n\n- URL : `{url}`\n- Signing secret : `{secret}`\n\n1. Dans PatchMon, ouvrez **Reporting → Destinations**, sélectionnez **Add destination**, puis **Webhook** et **Next**. Saisissez un nom, l'URL et le secret de signature, puis sélectionnez **Create**.\n2. Sélectionnez **Test** à côté de la nouvelle destination. L'entité d'événement de l'appareil PatchMon affiche *Notification de test*.\n3. Sous **Event Rules**, sélectionnez **Add event rule**, puis cette destination et les événements voulus.\n\nPatchMon doit joindre Home Assistant dans le réseau local. S'il utilise une autre adresse, gardez le chemin `/api/webhook/…` et changez seulement le début."
+        "description": "Le push est activé. PatchMon a besoin de ces deux valeurs :\n\n- URL : `{url}`\n- Signing secret : `{secret}`\n\n1. Dans PatchMon, ouvrez **Reporting → Destinations**, sélectionnez **Add destination**, puis **Webhook** et **Next**. Saisissez un nom ainsi que l'URL et le secret de signature ci-dessus, puis sélectionnez **Create**.\n2. Sélectionnez **Test** à côté de la nouvelle destination. Dans Home Assistant, l'entité d'événement de l'appareil PatchMon affiche alors *Notification de test*.\n3. Dans PatchMon, ouvrez **Event Rules**, sélectionnez **Add event rule**, puis cette destination et les événements voulus.\n\nPatchMon doit joindre Home Assistant dans le réseau local. S'il utilise une autre adresse, gardez le chemin `/api/webhook/…` et changez seulement le début."
       }
     },
     "error": {
