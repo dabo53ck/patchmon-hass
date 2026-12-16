@@ -62,17 +62,15 @@ def _host(coordinator: PatchMonCoordinator, host_id: str) -> dict[str, Any]:
     data = coordinator.data
     host = data.hosts.get(host_id)
     details = data.details.get(host_id)
-    return async_redact_data(
-        _plain(
-            {
-                "id": host_id,
-                "listed": host is not None,
-                "host": asdict(host) if host else None,
-                "details": asdict(details) if details else None,
-            }
-        ),
-        TO_REDACT,
+    plain: dict[str, Any] = _plain(
+        {
+            "id": host_id,
+            "listed": host is not None,
+            "host": asdict(host) if host else None,
+            "details": asdict(details) if details else None,
+        }
     )
+    return async_redact_data(plain, TO_REDACT)
 
 
 def _push(entry: PatchMonConfigEntry) -> dict[str, Any]:

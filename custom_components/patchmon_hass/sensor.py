@@ -19,6 +19,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util.event_type import EventType
 
 from . import PatchMonConfigEntry
 from .api import Host
@@ -330,10 +331,11 @@ class PatchMonServerSensor(PatchMonServerEntity, SensorEntity):
         total would only change with the next update from PatchMon.
         """
         await super().async_added_to_hass()
-        for event_type in (
+        registry_events: tuple[EventType[Any], ...] = (
             er.EVENT_ENTITY_REGISTRY_UPDATED,
             dr.EVENT_DEVICE_REGISTRY_UPDATED,
-        ):
+        )
+        for event_type in registry_events:
             self.async_on_remove(
                 self.hass.bus.async_listen(
                     event_type, self._async_disabled_by_changed, _disabled_by_changed
