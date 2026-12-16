@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.2.0-rc.2] - 2026-12-16
+
+### Changed
+
+- **Push is saved as soon as you turn it on.** Submitting the first page of
+  **Configure** stores push, so closing the page with the URL and the
+  signing secret keeps it on. A new signing secret also applies at once.
+- The push instructions in **Configure** are shorter and use PatchMon's own
+  button names. The README walks through the setup with screenshots.
+
 ## [v0.2.0-rc.1] - 2026-12-16
 
 ### Added

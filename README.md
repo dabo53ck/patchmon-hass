@@ -277,17 +277,52 @@ anything should also watch the sensors.
 
 ### Turn on push
 
-1. **Settings → Devices & services → PatchMon → Configure**. Under **Push
-   from PatchMon**, turn on **Receive alerts from PatchMon** and submit.
-2. The next page shows the address and the signing secret. Copy both, then
-   submit the page. To see them again later, open **Configure** and submit
-   the first page.
-3. In PatchMon, open **Reporting → Destinations → Add destination**, choose
-   **Webhook** and enter the address as URL and the signing secret.
-4. Press **Test**. The Event entity of the PatchMon server device shows
-   *Test notification*.
-5. Under **Event Rules → Add route**, choose which events PatchMon sends to
-   Home Assistant.
+1. Open **Settings → Devices & services → PatchMon → Configure**. Under
+   **Push from PatchMon**, turn on **Receive alerts from PatchMon** and
+   select **Submit**. Home Assistant accepts events from then on.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/ha-push-section-dark.png">
+       <img src="docs/images/ha-push-section-light.png" alt="The Push from PatchMon section of the options, with Receive alerts from PatchMon turned on" width="450">
+     </picture>
+   </p>
+
+2. The next page shows the URL and the signing secret. Keep it open while
+   you set up PatchMon. To see both again later, open **Configure** and
+   select **Submit**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/ha-push-page-dark.png">
+       <img src="docs/images/ha-push-page-light.png" alt="The Push from PatchMon page with an example URL, an example signing secret and the steps for PatchMon" width="450">
+     </picture>
+   </p>
+
+3. In PatchMon, open **Reporting → Destinations** and select **Add
+   destination**. Select **Webhook** and **Next**, enter a display name
+   such as *Home Assistant*, the URL and the signing secret, then select
+   **Create**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/patchmon-destination-dark.png">
+       <img src="docs/images/patchmon-destination-light.png" alt="The Configure destination dialog in PatchMon with the display name Home Assistant, the webhook URL and the signing secret" width="450">
+     </picture>
+   </p>
+
+4. Select **Test** next to the new destination. The Event entity of the
+   **PatchMon** device shows *Test notification*.
+5. Under **Event Rules**, select **Add event rule**. Select the new
+   destination and the events Home Assistant should receive (**All
+   events** sends everything), then select **Add**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/patchmon-event-rule-dark.png">
+       <img src="docs/images/patchmon-event-rule-light.png" alt="The event rule dialog in PatchMon with the destination Home Assistant and All events ticked" width="400">
+     </picture>
+   </p>
 
 Home Assistant accepts events only from the local network and only with a
 valid signature. It refuses requests with a missing or wrong signature and

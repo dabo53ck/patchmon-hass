@@ -363,9 +363,8 @@ class PatchMonOptionsFlow(OptionsFlowWithReload):
         super().__init__()
         # Group ID -> name, as shown in the form.
         self._group_names: dict[str, str] = {}
-        # Options and entry data to store once the push step is confirmed.
+        # Options already stored, for the push step to finish with.
         self._options: dict[str, Any] = {}
-        self._data: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -403,7 +402,14 @@ class PatchMonOptionsFlow(OptionsFlowWithReload):
             data.setdefault(CONF_WEBHOOK_ID, webhook.async_generate_id())
             if CONF_WEBHOOK_SECRET not in data or push.get(CONF_NEW_SECRET):
                 data[CONF_WEBHOOK_SECRET] = secrets.token_hex(32)
-            self._options, self._data = options, data
+            # Store everything now, so closing the next page loses nothing.
+            # A new secret needs no reload: the webhook reads it per request.
+            entries = self.hass.config_entries
+            if data != self.config_entry.data:
+                entries.async_update_entry(self.config_entry, data=data)
+            if entries.async_update_entry(self.config_entry, options=options):
+                entries.async_schedule_reload(self.config_entry.entry_id)
+            self._options = options
             return await self.async_step_push()
 
         errors: dict[str, str] = {}
@@ -474,21 +480,15 @@ class PatchMonOptionsFlow(OptionsFlowWithReload):
     async def async_step_push(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show address and secret for PatchMon; store everything on confirm.
-
-        A new secret is used from then on without a reload: the webhook
-        reads it for every request.
-        """
+        """Show address and secret for PatchMon; both are stored already."""
         if user_input is not None:
-            if self._data != self.config_entry.data:
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry, data=self._data
-                )
+            # Same options as stored, so no second reload.
             return self.async_create_entry(data=self._options)
+        data = self.config_entry.data
         return self.async_show_form(
             step_id="push",
             description_placeholders={
-                "url": _webhook_url(self.hass, self._data[CONF_WEBHOOK_ID]),
-                "secret": self._data[CONF_WEBHOOK_SECRET],
+                "url": _webhook_url(self.hass, data[CONF_WEBHOOK_ID]),
+                "secret": data[CONF_WEBHOOK_SECRET],
             },
         )

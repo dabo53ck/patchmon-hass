@@ -721,7 +721,7 @@ async def test_options_switch_push_on(
     mock_config_entry: MockConfigEntry,
     mock_hosts: AiohttpClientMocker,
 ) -> None:
-    """Switching push on creates a webhook ID and secret and shows them."""
+    """Switching push on stores ID and secret at once and shows them."""
     hass.config.internal_url = "http://192.0.2.5:8123"
     await setup_entry(hass, mock_config_entry)
 
@@ -731,22 +731,47 @@ async def test_options_switch_push_on(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "push"
     placeholders = result["description_placeholders"]
-    # Nothing is stored before the user confirms.
-    assert CONF_WEBHOOK_ID not in mock_config_entry.data
     webhook_id = placeholders["url"].removeprefix("http://192.0.2.5:8123/api/webhook/")
     assert len(webhook_id) == 64
     assert len(placeholders["secret"]) == 64
-
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    await hass.async_block_till_done()
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # Stored before the page with address and secret is closed.
     assert mock_config_entry.options[CONF_PUSH_ENABLED] is True
     assert mock_config_entry.data[CONF_WEBHOOK_ID] == webhook_id
     assert mock_config_entry.data[CONF_WEBHOOK_SECRET] == placeholders["secret"]
-    # Reloaded with push on.
+    await hass.async_block_till_done()
     assert mock_config_entry.runtime_data.push is not None
     assert hass.states.get("event.host_01_event") is not None
+
+    # Closing the page keeps push on.
+    hass.config_entries.options.async_abort(result["flow_id"])
+    await hass.async_block_till_done()
+    assert mock_config_entry.options[CONF_PUSH_ENABLED] is True
+    assert mock_config_entry.runtime_data.push is not None
+
+
+async def test_options_push_page_ok_changes_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """OK on the page with address and secret only closes it."""
+    await setup_entry(hass, mock_config_entry)
+    result = await _options_push(
+        hass, mock_config_entry, {CONF_PUSH_ENABLED: True, CONF_NEW_SECRET: False}
+    )
+    await hass.async_block_till_done()
+    data, options = dict(mock_config_entry.data), dict(mock_config_entry.options)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    reload.assert_not_called()
+    assert dict(mock_config_entry.data) == data
+    assert dict(mock_config_entry.options) == options
 
 
 async def test_options_push_keeps_or_renews_secret(
@@ -790,7 +815,8 @@ async def test_options_push_keeps_or_renews_secret(
     )
     new_secret = result["description_placeholders"]["secret"]
     assert new_secret != "old"
-    assert entry.data[CONF_WEBHOOK_SECRET] == "old"
+    # The new secret applies at once, before the page is closed.
+    assert entry.data[CONF_WEBHOOK_SECRET] == new_secret
     await hass.config_entries.options.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert entry.data[CONF_WEBHOOK_SECRET] == new_secret
