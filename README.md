@@ -21,7 +21,7 @@ agent check-ins) in Home Assistant.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-sensors-dark.png">
-    <img src="docs/images/host-sensors-light.png" alt="Sensors of a host in Home Assistant: pending updates, reporting, restart required, security updates and update status" width="500">
+    <img src="docs/images/host-sensors-light.png" alt="Sensors of a host in Home Assistant: containers, pending updates, reporting, restart required, security updates and update status" width="500">
   </picture>
 </p>
 
@@ -347,6 +347,13 @@ or `critical`), `title` and `message` as PatchMon sends them. Container events
 also have `container_name` and `image_name`. Events for hosts this entry does
 not list (for example hosts outside the host group filter) and event types
 the integration does not know are ignored.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-event-dark.png">
+    <img src="docs/images/host-event-light.png" alt="Attributes of a host's Event entity after a failed patch run: event type, severity, title and message" width="450">
+  </picture>
+</p>
 
 Notify when a patch run fails on a host:
 
