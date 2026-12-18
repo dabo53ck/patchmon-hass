@@ -6,10 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.2.0-rc.3] - 2026-12-18
+
 ### Changed
 
 - Each push setup step says whether it happens in PatchMon or in Home
   Assistant.
+- The README shows the Containers sensor and the attributes of an event.
 
 ## [v0.2.0-rc.2] - 2026-12-16
 
