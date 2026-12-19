@@ -1,0 +1,39 @@
+{
+  "host_id": "00000000-0000-4000-8000-a00000000001",
+  "reports": [
+    {
+      "date": "2026-11-16T18:45:22Z",
+      "error_message": null,
+      "execution_time_seconds": 0,
+      "id": "00000000-0000-4000-8000-c00000010101",
+      "outdated_packages": 0,
+      "payload_kb": 4.212890625,
+      "security_updates": 0,
+      "status": "success",
+      "total_packages": 0
+    },
+    {
+      "date": "2026-11-16T13:45:20Z",
+      "error_message": null,
+      "execution_time_seconds": 1.207,
+      "id": "00000000-0000-4000-8000-c00000010102",
+      "outdated_packages": 0,
+      "payload_kb": 263.6552734375,
+      "security_updates": 0,
+      "status": "success",
+      "total_packages": 429
+    },
+    {
+      "date": "2026-11-16T08:45:21Z",
+      "error_message": null,
+      "execution_time_seconds": 0,
+      "id": "00000000-0000-4000-8000-c00000010103",
+      "outdated_packages": 2,
+      "payload_kb": 263.693359375,
+      "security_updates": 1,
+      "status": "success",
+      "total_packages": 429
+    }
+  ],
+  "total": 3
+}

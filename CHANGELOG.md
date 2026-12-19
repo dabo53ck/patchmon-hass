@@ -6,13 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-19
+
+### Added
+
+- **Push from PatchMon.** Turn on **Receive alerts from PatchMon** under
+  **Configure** and add the address and signing secret shown there as a
+  webhook destination in PatchMon; the README shows each step (#23). Every
+  host and the server device get an Event entity, and Home Assistant reads a
+  host again a few seconds after an event for it. Home Assistant accepts
+  events only from the local network and only with a valid signature.
+- **Report problem.** A new diagnostic binary sensor per host turns on when
+  PatchMon rejected a report from the agent after its last accepted package
+  report. The attributes show PatchMon's error message and when it happened.
+- **Containers.** A new sensor counts the containers on hosts where PatchMon
+  monitors Docker. It is disabled by default and has its own switch under
+  **Configure**.
+- New action `patchmon_hass.get_reports`: returns the newest agent contacts
+  of one host (package reports, pings and rejected reports).
+- Diagnostics show how many events arrived and how many were refused; the
+  webhook address and signing secret are removed from the file.
+
 ### Changed
 
-- The logo has the house shape of the Home Assistant logo, with a slightly
-  larger Pac.
+- The logo has a new shape.
 - README: chapters in a fixed order, a short feature list, screenshots of a
-  host device in light and dark, installation and removal through the
-  Marketplace (HACS), and manual installation.
+  host device and of an event in light and dark, installation and removal
+  through the Marketplace (HACS), and manual installation.
 - Tests and CI: Home Assistant's own test package for the latest version, a
   weekly test run, issue forms that label new issues, and a contributing guide.
 

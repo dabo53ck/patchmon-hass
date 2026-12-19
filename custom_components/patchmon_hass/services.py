@@ -1,14 +1,16 @@
 """Actions of the PatchMon integration.
 
 All of them only read: ``get_hosts`` answers from the last update,
-``get_packages`` asks PatchMon for the packages of one host, ``refresh``
-reads the host list (and details) now. None of them changes anything in
+``get_packages`` and ``get_reports`` ask PatchMon for the packages or the
+newest agent contacts of one host, ``refresh`` reads the host list (and
+details) now. None of them changes anything in
 PatchMon, and ``refresh`` does not make the agents report.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any, cast
 
 import probatio as vol
@@ -28,10 +30,12 @@ from homeassistant.util.json import JsonValueType
 from .api import (
     Host,
     Package,
+    PackageReport,
     PatchMonAuthError,
     PatchMonConnectionError,
     PatchMonError,
     PatchMonNotFoundError,
+    report_problem,
 )
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
@@ -44,10 +48,13 @@ from .const import (
     ATTR_UPDATE_STATUS,
     ATTR_UPDATES_ONLY,
     DEFAULT_PACKAGE_LIMIT,
+    DEFAULT_REPORT_LIMIT,
     DOMAIN,
     MAX_PACKAGE_LIMIT,
+    MAX_REPORT_LIMIT,
     SERVICE_GET_HOSTS,
     SERVICE_GET_PACKAGES,
+    SERVICE_GET_REPORTS,
     SERVICE_REFRESH,
     UPDATE_STATES,
 )
@@ -81,6 +88,15 @@ GET_PACKAGES_SCHEMA = vol.Schema(
     }
 )
 
+GET_REPORTS_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): cv.string,
+        vol.Optional(ATTR_LIMIT, default=DEFAULT_REPORT_LIMIT): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=MAX_REPORT_LIMIT)
+        ),
+    }
+)
+
 REFRESH_SCHEMA = vol.Schema(
     {vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string])}
 )
@@ -101,6 +117,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_GET_PACKAGES,
         _async_get_packages,
         schema=GET_PACKAGES_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_REPORTS,
+        _async_get_reports,
+        schema=GET_REPORTS_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -234,21 +257,32 @@ def _package(package: Package, descriptions: bool) -> dict[str, Any]:
     return result
 
 
-async def _async_get_packages(call: ServiceCall) -> ServiceResponse:
-    """Packages of one host, read from PatchMon now."""
-    hass = call.hass
-    entry, host_id = _resolve_device(hass, call.data[ATTR_DEVICE_ID])
+def _resolve_host(
+    hass: HomeAssistant, device_id: str
+) -> tuple[PatchMonConfigEntry, str, str]:
+    """Entry, host ID and shown name of a host device; the server is refused."""
+    entry, host_id = _resolve_device(hass, device_id)
     if host_id is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_a_host"
         )
-    updates_only = call.data[ATTR_UPDATES_ONLY]
-    security_only = call.data[ATTR_SECURITY_ONLY]
-    coordinator = entry.runtime_data.coordinator
+    host = entry.runtime_data.coordinator.data.hosts.get(host_id)
+    device = dr.async_get(hass).async_get(device_id)
+    name = (device and (device.name_by_user or device.name)) or (
+        host.friendly_name if host else host_id
+    )
+    return entry, host_id, name
+
+
+async def _async_read[T](
+    hass: HomeAssistant, entry: PatchMonConfigEntry, request: Awaitable[T]
+) -> T:
+    """Answer of a request to PatchMon, failures as translated errors.
+
+    A rejected token also starts re-authentication.
+    """
     try:
-        packages = await coordinator.client.get_host_packages(
-            host_id, updates_only=updates_only or security_only
-        )
+        return await request
     except PatchMonAuthError as err:
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
@@ -273,6 +307,21 @@ async def _async_get_packages(call: ServiceCall) -> ServiceResponse:
             translation_placeholders={"error": str(err)},
         ) from err
 
+
+async def _async_get_packages(call: ServiceCall) -> ServiceResponse:
+    """Packages of one host, read from PatchMon now."""
+    hass = call.hass
+    entry, host_id, name = _resolve_host(hass, call.data[ATTR_DEVICE_ID])
+    updates_only = call.data[ATTR_UPDATES_ONLY]
+    security_only = call.data[ATTR_SECURITY_ONLY]
+    packages = await _async_read(
+        hass,
+        entry,
+        entry.runtime_data.coordinator.client.get_host_packages(
+            host_id, updates_only=updates_only or security_only
+        ),
+    )
+
     selected = sorted(
         (
             p
@@ -283,11 +332,6 @@ async def _async_get_packages(call: ServiceCall) -> ServiceResponse:
         key=lambda p: (not p.is_security_update, p.name),
     )
     limit = call.data[ATTR_LIMIT]
-    host = coordinator.data.hosts.get(host_id)
-    device = dr.async_get(hass).async_get(call.data[ATTR_DEVICE_ID])
-    name = (device and (device.name_by_user or device.name)) or (
-        host.friendly_name if host else host_id
-    )
     descriptions = call.data[ATTR_INCLUDE_DESCRIPTIONS]
     return {
         "name": name,
@@ -295,6 +339,41 @@ async def _async_get_packages(call: ServiceCall) -> ServiceResponse:
         "total": len(selected),
         "truncated": len(selected) > limit,
         "packages": [_package(p, descriptions) for p in selected[:limit]],
+    }
+
+
+def _report(report: PackageReport) -> dict[str, Any]:
+    """One agent contact; counts only for accepted package reports."""
+    counts = report.accepted
+    return {
+        "date": report.date.isoformat() if report.date else None,
+        "status": report.status,
+        "package_report": counts,
+        "installed_packages": report.total_packages if counts else None,
+        "updates": report.outdated_packages if counts else None,
+        "security_updates": report.security_updates if counts else None,
+        "error_message": report.error_message,
+    }
+
+
+async def _async_get_reports(call: ServiceCall) -> ServiceResponse:
+    """Newest agent contacts of one host, read from PatchMon now."""
+    hass = call.hass
+    entry, host_id, name = _resolve_host(hass, call.data[ATTR_DEVICE_ID])
+    reports = await _async_read(
+        hass,
+        entry,
+        entry.runtime_data.coordinator.client.get_host_package_reports(
+            host_id, limit=call.data[ATTR_LIMIT]
+        ),
+    )
+    problem = report_problem(reports)
+    return {
+        "name": name,
+        "device_id": call.data[ATTR_DEVICE_ID],
+        "report_problem": problem is not None,
+        "error_message": problem.error_message if problem else None,
+        "reports": [_report(report) for report in reports],
     }
 
 

@@ -23,12 +23,50 @@
     }),
     'host': dict({
       'details': dict({
+        'docker': dict({
+          'containers': 10,
+          'enabled': True,
+          'networks': 3,
+          'volumes': 4,
+        }),
         'info': dict({
           'agent_version': '2.1.8',
           'config_version': '2.1.8',
           'machine_id': '**REDACTED**',
         }),
         'last_update': '2026-11-16T18:45:22+00:00',
+        'reports': list([
+          dict({
+            'date': '2026-11-16T18:45:22+00:00',
+            'error_message': None,
+            'execution_time': 0.0,
+            'id': '00000000-0000-4000-8000-c00000010101',
+            'outdated_packages': 0,
+            'security_updates': 0,
+            'status': 'success',
+            'total_packages': 0,
+          }),
+          dict({
+            'date': '2026-11-16T13:45:20+00:00',
+            'error_message': None,
+            'execution_time': 1.207,
+            'id': '00000000-0000-4000-8000-c00000010102',
+            'outdated_packages': 0,
+            'security_updates': 0,
+            'status': 'success',
+            'total_packages': 429,
+          }),
+          dict({
+            'date': '2026-11-16T08:45:21+00:00',
+            'error_message': None,
+            'execution_time': 0.0,
+            'id': '00000000-0000-4000-8000-c00000010103',
+            'outdated_packages': 2,
+            'security_updates': 1,
+            'status': 'success',
+            'total_packages': 429,
+          }),
+        ]),
         'system': dict({
           'architecture': 'x86_64',
           'boot_time': '2026-11-16T00:45:01.904536+00:00',
@@ -65,6 +103,9 @@
       'id': '00000000-0000-4000-8000-a00000000001',
       'listed': True,
     }),
+    'push': dict({
+      'enabled': False,
+    }),
   })
 # ---
 # name: test_entry_diagnostics
@@ -92,12 +133,50 @@
     'hosts': list([
       dict({
         'details': dict({
+          'docker': dict({
+            'containers': 10,
+            'enabled': True,
+            'networks': 3,
+            'volumes': 4,
+          }),
           'info': dict({
             'agent_version': '2.1.8',
             'config_version': '2.1.8',
             'machine_id': '**REDACTED**',
           }),
           'last_update': '2026-11-16T18:45:22+00:00',
+          'reports': list([
+            dict({
+              'date': '2026-11-16T18:45:22+00:00',
+              'error_message': None,
+              'execution_time': 0.0,
+              'id': '00000000-0000-4000-8000-c00000010101',
+              'outdated_packages': 0,
+              'security_updates': 0,
+              'status': 'success',
+              'total_packages': 0,
+            }),
+            dict({
+              'date': '2026-11-16T13:45:20+00:00',
+              'error_message': None,
+              'execution_time': 1.207,
+              'id': '00000000-0000-4000-8000-c00000010102',
+              'outdated_packages': 0,
+              'security_updates': 0,
+              'status': 'success',
+              'total_packages': 429,
+            }),
+            dict({
+              'date': '2026-11-16T08:45:21+00:00',
+              'error_message': None,
+              'execution_time': 0.0,
+              'id': '00000000-0000-4000-8000-c00000010103',
+              'outdated_packages': 2,
+              'security_updates': 1,
+              'status': 'success',
+              'total_packages': 429,
+            }),
+          ]),
           'system': dict({
             'architecture': 'x86_64',
             'boot_time': '2026-11-16T00:45:01.904536+00:00',
@@ -136,12 +215,40 @@
       }),
       dict({
         'details': dict({
+          'docker': dict({
+            'containers': None,
+            'enabled': False,
+            'networks': None,
+            'volumes': None,
+          }),
           'info': dict({
             'agent_version': '2.1.8',
             'config_version': '2.1.8',
             'machine_id': '**REDACTED**',
           }),
           'last_update': '2026-11-16T18:17:20+00:00',
+          'reports': list([
+            dict({
+              'date': '2026-11-16T18:17:20+00:00',
+              'error_message': None,
+              'execution_time': 1.798240743,
+              'id': '00000000-0000-4000-8000-c00000010201',
+              'outdated_packages': 16,
+              'security_updates': 1,
+              'status': 'success',
+              'total_packages': 761,
+            }),
+            dict({
+              'date': '2026-11-16T13:17:19+00:00',
+              'error_message': None,
+              'execution_time': 0.0,
+              'id': '00000000-0000-4000-8000-c00000010202',
+              'outdated_packages': 16,
+              'security_updates': 1,
+              'status': 'success',
+              'total_packages': 761,
+            }),
+          ]),
           'system': dict({
             'architecture': 'x86_64',
             'boot_time': '2026-11-07T13:16:50+00:00',
@@ -180,12 +287,60 @@
       }),
       dict({
         'details': dict({
+          'docker': dict({
+            'containers': None,
+            'enabled': False,
+            'networks': None,
+            'volumes': None,
+          }),
           'info': dict({
             'agent_version': '2.1.8',
             'config_version': '2.1.8',
             'machine_id': '**REDACTED**',
           }),
           'last_update': '2026-11-16T18:53:25+00:00',
+          'reports': list([
+            dict({
+              'date': '2026-11-16T18:53:25+00:00',
+              'error_message': None,
+              'execution_time': 0.002,
+              'id': '00000000-0000-4000-8000-c00000010301',
+              'outdated_packages': 0,
+              'security_updates': 0,
+              'status': 'success',
+              'total_packages': 0,
+            }),
+            dict({
+              'date': '2026-11-16T18:53:24+00:00',
+              'error_message': "sections claims 'packages' but packages array is empty",
+              'execution_time': 0.001,
+              'id': '00000000-0000-4000-8000-c00000010302',
+              'outdated_packages': 0,
+              'security_updates': 0,
+              'status': 'error',
+              'total_packages': 0,
+            }),
+            dict({
+              'date': '2026-11-16T17:53:24+00:00',
+              'error_message': "sections claims 'packages' but packages array is empty",
+              'execution_time': 0.001,
+              'id': '00000000-0000-4000-8000-c00000010303',
+              'outdated_packages': 0,
+              'security_updates': 0,
+              'status': 'error',
+              'total_packages': 0,
+            }),
+            dict({
+              'date': '2026-11-16T16:53:22+00:00',
+              'error_message': None,
+              'execution_time': 0.95,
+              'id': '00000000-0000-4000-8000-c00000010304',
+              'outdated_packages': 7,
+              'security_updates': 0,
+              'status': 'success',
+              'total_packages': 374,
+            }),
+          ]),
           'system': dict({
             'architecture': 'x86_64',
             'boot_time': '2026-10-26T18:52:45.982140+00:00',
@@ -224,12 +379,20 @@
       }),
       dict({
         'details': dict({
+          'docker': dict({
+            'containers': 0,
+            'enabled': True,
+            'networks': 1,
+            'volumes': 0,
+          }),
           'info': dict({
             'agent_version': '2.1.8',
             'config_version': '2.1.8',
             'machine_id': '**REDACTED**',
           }),
           'last_update': '2026-11-16T18:30:18+00:00',
+          'reports': list([
+          ]),
           'system': dict({
             'architecture': 'x86_64',
             'boot_time': '2026-11-14T04:30:08+00:00',
@@ -267,5 +430,8 @@
         'listed': True,
       }),
     ]),
+    'push': dict({
+      'enabled': False,
+    }),
   })
 # ---

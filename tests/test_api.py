@@ -23,6 +23,7 @@ from custom_components.patchmon_hass.api import (
     PatchMonSSLError,
     PatchMonUnsupportedError,
     normalize_url,
+    report_problem,
 )
 
 from .conftest import API, HOST_01, URL, load_fixture
@@ -178,6 +179,121 @@ async def test_get_host_details(
     assert all(p.needs_update for p in packages)
     _, url, _, _ = aioclient_mock.mock_calls[-1]
     assert url.query["updates_only"] == "true"
+
+
+async def test_get_package_reports(
+    client: PatchMonClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Package reports are parsed, newest first; pings have no package count."""
+    aioclient_mock.get(
+        f"{API}/hosts/{HOST_01}/package_reports",
+        json=load_fixture("host_03_package_reports.json"),
+    )
+
+    reports = await client.get_host_package_reports(HOST_01)
+    _, url, _, _ = aioclient_mock.mock_calls[-1]
+    assert url.query["limit"] == "20"
+    assert [r.status for r in reports] == ["success", "error", "error", "success"]
+    ping, rejected, _, accepted = reports
+    assert ping.date == datetime(2026, 11, 16, 18, 53, 25, tzinfo=UTC)
+    assert not ping.failed
+    assert not ping.accepted
+    assert rejected.failed
+    assert rejected.error_message == (
+        "sections claims 'packages' but packages array is empty"
+    )
+    assert accepted.accepted
+    assert (accepted.total_packages, accepted.outdated_packages) == (374, 7)
+    assert accepted.security_updates == 0
+
+
+async def test_package_reports_sorted_newest_first(
+    client: PatchMonClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The order of the answer does not matter; entries without a date go last."""
+    body = load_fixture("host_02_package_reports.json")
+    body["reports"].reverse()
+    body["reports"].append({"id": "x", "status": "success", "date": None})
+    aioclient_mock.get(f"{API}/hosts/{HOST_01}/package_reports", json=body)
+
+    reports = await client.get_host_package_reports(HOST_01, limit=5)
+    assert [r.date.hour if r.date else None for r in reports] == [18, 13, None]
+    _, url, _, _ = aioclient_mock.mock_calls[-1]
+    assert url.query["limit"] == "5"
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("host_01_package_reports.json", None),
+        ("host_02_package_reports.json", None),
+        ("host_03_package_reports.json", "c00000010302"),
+        ("host_04_package_reports.json", None),
+    ],
+)
+async def test_report_problem(
+    client: PatchMonClient,
+    aioclient_mock: AiohttpClientMocker,
+    fixture: str,
+    expected: str | None,
+) -> None:
+    """A rejected report counts until PatchMon accepts a report again."""
+    aioclient_mock.get(
+        f"{API}/hosts/{HOST_01}/package_reports", json=load_fixture(fixture)
+    )
+
+    problem = report_problem(await client.get_host_package_reports(HOST_01))
+    assert (problem.id[-12:] if problem else None) == expected
+
+
+async def test_report_problem_older_than_accepted_report(
+    client: PatchMonClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A rejection before the last accepted report is over."""
+    body = load_fixture("host_03_package_reports.json")
+    body["reports"] = body["reports"][3:] + body["reports"][1:3]
+    body["reports"][0]["date"] = "2026-11-16T19:00:00Z"
+    aioclient_mock.get(f"{API}/hosts/{HOST_01}/package_reports", json=body)
+
+    assert report_problem(await client.get_host_package_reports(HOST_01)) is None
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("host_01_integrations.json", (True, 10, 4, 3)),
+        ("host_02_integrations.json", (False, None, None, None)),
+    ],
+)
+async def test_get_docker(
+    client: PatchMonClient,
+    aioclient_mock: AiohttpClientMocker,
+    fixture: str,
+    expected: tuple[bool, int | None, int | None, int | None],
+) -> None:
+    """The Docker part of the integrations answer is parsed."""
+    aioclient_mock.get(
+        f"{API}/hosts/{HOST_01}/integrations", json=load_fixture(fixture)
+    )
+
+    docker = await client.get_host_docker(HOST_01)
+    assert (docker.enabled, docker.containers, docker.volumes, docker.networks) == (
+        expected
+    )
+
+
+async def test_get_docker_missing(
+    client: PatchMonClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A server without the Docker integration reports it as not enabled."""
+    aioclient_mock.get(
+        f"{API}/hosts/{HOST_01}/integrations",
+        json={"host_id": HOST_01, "integrations": {}},
+    )
+
+    docker = await client.get_host_docker(HOST_01)
+    assert not docker.enabled
+    assert docker.containers is None
 
 
 async def test_get_all_packages(
@@ -462,6 +578,10 @@ async def test_malformed_host_list(
         ("info", "get_host_info", "text"),
         ("packages", "get_host_packages", {"total": 0}),
         ("packages", "get_host_packages", {"packages": [{"current_version": "1"}]}),
+        ("package_reports", "get_host_package_reports", {"total": 0}),
+        ("package_reports", "get_host_package_reports", {"reports": [{"a": 1}]}),
+        ("integrations", "get_host_docker", []),
+        ("integrations", "get_host_docker", {"integrations": []}),
     ],
 )
 async def test_malformed_host_details(

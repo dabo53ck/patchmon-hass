@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import Host
 from .const import DOMAIN, ENABLE_OPTIONS
-from .coordinator import HostDetails, PatchMonCoordinator
+from .coordinator import HostDetails, PatchMonCoordinator, PatchMonData
 
 if TYPE_CHECKING:
     from . import PatchMonConfigEntry
@@ -88,12 +88,15 @@ def async_add_host_entities(
     entry: PatchMonConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
     factory: Callable[[str], Sequence[Entity]],
+    *,
+    when: Callable[[PatchMonData, str], bool] | None = None,
 ) -> None:
     """Add the entities of every host now and of new hosts later.
 
     A host whose device was removed (with its entities), by the integration
     or by the user, gets new entities when it comes back. The device sync
-    runs first, so a returning host already has its device again.
+    runs first, so a returning host already has its device again. With
+    ``when``, a host gets the entities once ``when(data, host_id)`` is true.
     """
     coordinator = entry.runtime_data.coordinator
     devices = dr.async_get(coordinator.hass)
@@ -103,7 +106,11 @@ def async_add_host_entities(
     @callback
     def _async_add_new() -> None:
         data = coordinator.data
-        if new := [host_id for host_id in data.hosts if host_id not in known]:
+        if new := [
+            host_id
+            for host_id in data.hosts
+            if host_id not in known and (when is None or when(data, host_id))
+        ]:
             for host_id in new:
                 device = devices.async_get_device_by_identifier(
                     (DOMAIN, host_id), entry.entry_id

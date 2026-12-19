@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 
+from homeassistant.const import CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
 from syrupy.assertion import SnapshotAssertion
 from syrupy.filters import props
 
-from custom_components.patchmon_hass.const import DOMAIN
+from custom_components.patchmon_hass.const import (
+    CONF_PUSH_ENABLED,
+    CONF_WEBHOOK_SECRET,
+    DOMAIN,
+)
 
 from .conftest import API, ENTRY_DATA, ENTRY_ID, URL, host_id, setup_entry
 from .ha_testing import (
@@ -19,6 +25,7 @@ from .ha_testing import (
     get_diagnostics_for_config_entry,
     get_diagnostics_for_device,
 )
+from .test_push import SECRET, WEBHOOK_ID, _sign
 
 # Must never appear in a download.
 SECRETS = (
@@ -110,3 +117,43 @@ async def test_diagnostics_after_failed_update(
         "translation_key": "cannot_connect",
         "cause": "PatchMonConnectionError",
     }
+
+
+async def test_diagnostics_with_push(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """Push counters appear; the webhook ID and signing secret do not."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=URL,
+        data={**ENTRY_DATA, CONF_WEBHOOK_ID: WEBHOOK_ID, CONF_WEBHOOK_SECRET: SECRET},
+        options={CONF_PUSH_ENABLED: True},
+    )
+    await setup_entry(hass, entry)
+    # Before the first client starts: the HTTP router is frozen afterwards.
+    assert await async_setup_component(hass, "diagnostics", {})
+    body = json.dumps({"event_type": "test", "metadata": {}}).encode()
+    client = await hass_client_no_auth()
+    for signature in (_sign(body), "sha256=" + "0" * 64):
+        await client.post(
+            f"/api/webhook/{WEBHOOK_ID}",
+            data=body,
+            headers={"X-PatchMon-Signature": signature},
+        )
+
+    result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    text = json.dumps(result)
+    for secret in (*SECRETS, WEBHOOK_ID, SECRET):
+        assert secret not in text, secret
+    assert result["entry"]["data"][CONF_WEBHOOK_ID] == "**REDACTED**"
+    push = result["push"]
+    assert push["enabled"] is True
+    assert push["local_only"] is True
+    assert push["received"] == 1
+    assert push["rejected"] == 1
+    assert push["last_event"]["event_type"] == "test"
+    assert isinstance(push["last_event"]["received_at"], str)

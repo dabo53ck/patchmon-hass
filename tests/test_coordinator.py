@@ -27,7 +27,15 @@ from custom_components.patchmon_hass.coordinator import (
     _update_state,
 )
 
-from .conftest import API, ENTRY_DATA, URL, host_id, load_fixture, mock_details
+from .conftest import (
+    API,
+    DETAIL_PARTS,
+    ENTRY_DATA,
+    URL,
+    host_id,
+    load_fixture,
+    mock_details,
+)
 from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 GROUP_AUTO = "00000000-0000-4000-8000-b00000000001"
@@ -94,10 +102,9 @@ async def test_details_only_after_new_report(
     hosts["hosts"][0]["last_update"] = "2026-11-16T19:45:22Z"
     _remock(mock_hosts, hosts)
     await coordinator.async_refresh()
-    assert sorted(_detail_calls(mock_hosts)) == [
-        f"{host_id(1)}/info",
-        f"{host_id(1)}/system",
-    ]
+    assert sorted(_detail_calls(mock_hosts)) == sorted(
+        f"{host_id(1)}/{part}" for part in DETAIL_PARTS
+    )
     assert "Reading details of 4 hosts: no details yet: Host 01, Host 02" in caplog.text
     assert "Reading details of 1 hosts: reported again: Host 01\n" in caplog.text
     assert "4 hosts listed, details available for 4" in caplog.text
@@ -105,7 +112,7 @@ async def test_details_only_after_new_report(
 
     _remock(mock_hosts, hosts)
     await coordinator.async_refresh_now()
-    assert len(_detail_calls(mock_hosts)) == 8
+    assert len(_detail_calls(mock_hosts)) == 4 * len(DETAIL_PARTS)
     assert "details available for 4 (refresh action)" in caplog.text
     assert "Reading details of 4 hosts: refresh action: Host 01" in caplog.text
 
@@ -125,7 +132,7 @@ async def test_details_reread_after_max_age(
     _remock(mock_hosts, load_fixture("hosts.json"))
     await coordinator.async_refresh()
 
-    assert len(_detail_calls(mock_hosts)) == 8
+    assert len(_detail_calls(mock_hosts)) == 4 * len(DETAIL_PARTS)
     assert "Reading details of 4 hosts: older than 6 hours: Host 01" in caplog.text
 
 
@@ -147,6 +154,59 @@ async def test_details_failure_only_affects_that_host(
     details = coordinator.data.details[host_id(1)]
     assert details.system.needs_reboot is True
     assert details.info.agent_version is not None
+
+
+@pytest.mark.parametrize("part", ["package_reports", "integrations"])
+@pytest.mark.parametrize("status", [404, 500])
+async def test_optional_details_failure_keeps_details(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    part: str,
+    status: int,
+) -> None:
+    """Reports and Docker status are extras: without them the details still count."""
+    aioclient_mock.get(f"{API}/hosts", json=load_fixture("hosts.json"))
+    aioclient_mock.get(f"{API}/hosts/{host_id(3)}/{part}", status=status, text="")
+    mock_details(aioclient_mock)
+
+    coordinator = await _setup(hass, mock_config_entry)
+
+    details = coordinator.data.details[host_id(3)]
+    assert details.system.needs_reboot is not None
+    if part == "package_reports":
+        assert details.reports is None
+        assert details.docker is not None
+    else:
+        assert details.docker is None
+        assert details.reports is not None
+    assert coordinator.data.details[host_id(1)].reports is not None
+    assert coordinator.data.details[host_id(1)].docker is not None
+
+
+async def test_optional_details_auth_error_starts_reauth(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """A rejected token on the extras is not swallowed."""
+    aioclient_mock.get(f"{API}/hosts", json=load_fixture("hosts.json"))
+    aioclient_mock.get(
+        f"{API}/hosts/{host_id(2)}/integrations",
+        status=401,
+        json=load_fixture("error_401.json"),
+    )
+    mock_details(aioclient_mock)
+
+    mock_config_entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert any(
+        flow["context"]["source"] == "reauth"
+        for flow in hass.config_entries.flow.async_progress()
+    )
 
 
 async def test_details_404_keeps_host(

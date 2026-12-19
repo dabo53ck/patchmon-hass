@@ -26,7 +26,8 @@
               "enable_update_entity": "Updates (Update-Entität mit Paketliste)",
               "enable_running_kernel": "Laufender Kernel",
               "enable_installed_kernel": "Installierter Kernel",
-              "enable_installed_packages": "Installierte Pakete"
+              "enable_installed_packages": "Installierte Pakete",
+              "enable_containers": "Container (Hosts mit Docker-Überwachung)"
             }
           }
         }
@@ -102,10 +103,27 @@
               "enable_update_entity": "Updates (Update-Entität mit Paketliste)",
               "enable_running_kernel": "Laufender Kernel",
               "enable_installed_kernel": "Installierter Kernel",
-              "enable_installed_packages": "Installierte Pakete"
+              "enable_installed_packages": "Installierte Pakete",
+              "enable_containers": "Container (Hosts mit Docker-Überwachung)"
+            }
+          },
+          "push": {
+            "name": "Push von PatchMon",
+            "description": "PatchMon schickt seine Meldungen sofort an Home Assistant. Das Gerät PatchMon und jeder Host bekommen eine Ereignis-Entität.",
+            "data": {
+              "push_enabled": "Meldungen von PatchMon empfangen",
+              "new_secret": "Neues Signatur-Geheimnis erzeugen"
+            },
+            "data_description": {
+              "push_enabled": "Die nächste Seite zeigt die Adresse und das Signatur-Geheimnis für PatchMon.",
+              "new_secret": "Das alte Geheimnis gilt sofort nicht mehr. Trag das neue in PatchMon ein."
             }
           }
         }
+      },
+      "push": {
+        "title": "Push von PatchMon",
+        "description": "Push ist an. PatchMon braucht diese zwei Werte:\n\n- URL: `{url}`\n- Signing secret: `{secret}`\n\n1. Öffne in PatchMon **Reporting → Destinations**, wähle **Add destination**, dann **Webhook** und **Next**. Gib einen Namen sowie die oben genannte URL und das Signing secret ein und wähle **Create**.\n2. Wähle **Test** bei der neuen Destination. In Home Assistant zeigt die Ereignis-Entität des Geräts PatchMon dann *Testbenachrichtigung*.\n3. Öffne in PatchMon **Event Rules**, wähle **Add event rule**, dann diese Destination und die gewünschten Ereignisse.\n\nPatchMon muss Home Assistant im lokalen Netz erreichen. Nutzt es eine andere Adresse, behalte den Pfad `/api/webhook/…` und ändere nur den Anfang."
       }
     },
     "error": {
@@ -142,6 +160,113 @@
             }
           }
         }
+      },
+      "report_problem": {
+        "name": "Berichtsproblem",
+        "state_attributes": {
+          "error_message": {
+            "name": "Fehlermeldung"
+          },
+          "rejected_at": {
+            "name": "Abgewiesen am"
+          }
+        }
+      }
+    },
+    "event": {
+      "host_event": {
+        "name": "Ereignis",
+        "state_attributes": {
+          "event_type": {
+            "name": "Ereignistyp",
+            "state": {
+              "host_down": "Agent ausgefallen",
+              "host_recovered": "Agent wieder erreichbar",
+              "host_security_updates_exceeded": "Sicherheitsupdates über dem Schwellwert",
+              "host_security_updates_resolved": "Sicherheitsupdates wieder unter dem Schwellwert",
+              "host_pending_updates_exceeded": "Ausstehende Updates über dem Schwellwert",
+              "host_pending_updates_resolved": "Ausstehende Updates wieder unter dem Schwellwert",
+              "patch_run_started": "Patch-Lauf gestartet",
+              "patch_run_completed": "Patch-Lauf abgeschlossen",
+              "patch_run_failed": "Patch-Lauf fehlgeschlagen",
+              "patch_run_cancelled": "Patch-Lauf abgebrochen",
+              "patch_run_approved": "Patch-Lauf freigegeben",
+              "patch_reboot_required": "Neustart nach dem Patchen nötig",
+              "container_started": "Container gestartet",
+              "container_stopped": "Container gestoppt",
+              "container_image_update_available": "Update für Container-Image verfügbar",
+              "compliance_scan_completed": "Compliance-Scan abgeschlossen",
+              "compliance_scan_failed": "Compliance-Scan fehlgeschlagen",
+              "ssh_session_started": "SSH-Sitzung gestartet",
+              "rdp_session_started": "RDP-Sitzung gestartet"
+            }
+          },
+          "severity": {
+            "name": "Schweregrad",
+            "state": {
+              "informational": "Information",
+              "warning": "Warnung",
+              "error": "Fehler",
+              "critical": "Kritisch"
+            }
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "message": {
+            "name": "Nachricht"
+          },
+          "container_name": {
+            "name": "Container"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
+      },
+      "server_event": {
+        "name": "Ereignis",
+        "state_attributes": {
+          "event_type": {
+            "name": "Ereignistyp",
+            "state": {
+              "host_enrolled": "Host registriert",
+              "host_deleted": "Host gelöscht",
+              "server_update": "Server-Update",
+              "agent_update": "Agent-Update",
+              "user_login": "Anmeldung",
+              "user_login_failed": "Fehlgeschlagene Anmeldung",
+              "account_locked": "Konto gesperrt",
+              "sso_fallback_login": "Anmeldung mit Passwort bei SSO-Ausfall",
+              "sso_fallback_refused": "Anmeldung mit Passwort bei SSO-Ausfall abgewiesen",
+              "user_created": "Benutzer angelegt",
+              "user_role_changed": "Benutzerrolle geändert",
+              "user_tfa_disabled": "Zwei-Faktor-Authentifizierung ausgeschaltet",
+              "test": "Testbenachrichtigung"
+            }
+          },
+          "severity": {
+            "name": "Schweregrad",
+            "state": {
+              "informational": "Information",
+              "warning": "Warnung",
+              "error": "Fehler",
+              "critical": "Kritisch"
+            }
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "message": {
+            "name": "Nachricht"
+          },
+          "container_name": {
+            "name": "Container"
+          },
+          "image_name": {
+            "name": "Image"
+          }
+        }
       }
     },
     "sensor": {
@@ -164,6 +289,9 @@
       },
       "installed_packages": {
         "name": "Installierte Pakete"
+      },
+      "containers": {
+        "name": "Container"
       },
       "restart_reason": {
         "name": "Neustartgrund"
@@ -305,6 +433,20 @@
         "include_descriptions": {
           "name": "Mit Beschreibungen",
           "description": "Paketbeschreibungen mitliefern; macht die Antwort deutlich länger."
+        }
+      }
+    },
+    "get_reports": {
+      "name": "Berichte abrufen",
+      "description": "Liest die neuesten Agent-Kontakte eines Hosts aus PatchMon: Paketberichte, Pings und Berichte, die PatchMon abgewiesen hat.",
+      "fields": {
+        "device_id": {
+          "name": "Host",
+          "description": "Das Gerät des Hosts."
+        },
+        "limit": {
+          "name": "Höchstzahl",
+          "description": "Höchstens so viele Einträge (PatchMon erlaubt bis zu 100)."
         }
       }
     },

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_URL, Platform
+from homeassistant.const import CONF_URL, CONF_WEBHOOK_ID, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import config_validation as cv
@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_AREA, DOMAIN, ENABLE_OPTIONS
+from .const import CONF_AREA, CONF_PUSH_ENABLED, DOMAIN, ENABLE_OPTIONS
 from .coordinator import (
     ISSUE_GROUPS_WITHOUT_HOSTS,
     ISSUE_UNSUPPORTED,
@@ -24,11 +24,12 @@ from .coordinator import (
 )
 from .entity import async_entities_for_option
 from .helpers import create_client
+from .push import PatchMonPush
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.UPDATE]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR, Platform.UPDATE]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -38,6 +39,8 @@ class PatchMonRuntimeData:
     """Objects that live as long as the config entry is loaded."""
 
     coordinator: PatchMonCoordinator
+    # Only while push from PatchMon is switched on.
+    push: PatchMonPush | None = None
 
 
 type PatchMonConfigEntry = ConfigEntry[PatchMonRuntimeData]
@@ -57,7 +60,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: PatchMonConfigEntry) -> 
     await coordinator.async_config_entry_first_refresh()
 
     # Options changes reload the entry by themselves (OptionsFlowWithReload).
-    entry.runtime_data = PatchMonRuntimeData(coordinator=coordinator)
+    push = (
+        PatchMonPush(hass, entry, coordinator)
+        if entry.options.get(CONF_PUSH_ENABLED) and CONF_WEBHOOK_ID in entry.data
+        else None
+    )
+    entry.runtime_data = PatchMonRuntimeData(coordinator=coordinator, push=push)
+    if push is None:
+        _async_remove_event_entities(hass, entry)
 
     server = _async_get_or_create_device(
         hass,
@@ -78,7 +88,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: PatchMonConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_enable_switched_on(hass, entry)
+    if push is not None:
+        # After the platforms, so the event entities are there to receive.
+        push.async_start()
+        entry.async_on_unload(push.async_stop)
     return True
+
+
+@callback
+def _async_remove_event_entities(
+    hass: HomeAssistant, entry: PatchMonConfigEntry
+) -> None:
+    """Remove the event entities left from a time push was switched on."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == Platform.EVENT:
+            registry.async_remove(entity.entity_id)
 
 
 @callback

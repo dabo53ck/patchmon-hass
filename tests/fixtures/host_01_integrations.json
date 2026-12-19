@@ -1,0 +1,12 @@
+{
+  "host_id": "00000000-0000-4000-8000-a00000000001",
+  "integrations": {
+    "docker": {
+      "description": "Monitor Docker containers, images, volumes, and networks. Collects real-time container status events.",
+      "enabled": true,
+      "containers_count": 10,
+      "volumes_count": 4,
+      "networks_count": 3
+    }
+  }
+}

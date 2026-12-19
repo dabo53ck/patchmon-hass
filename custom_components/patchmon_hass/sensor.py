@@ -19,11 +19,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util.event_type import EventType
 
 from . import PatchMonConfigEntry
 from .api import Host
 from .const import DOMAIN, UPDATE_STATES
-from .coordinator import HostDetails, PatchMonCoordinator
+from .coordinator import HostDetails, PatchMonCoordinator, PatchMonData
 from .entity import (
     PatchMonHostDetailEntity,
     PatchMonHostEntity,
@@ -150,6 +151,22 @@ DETAIL_SENSORS: tuple[DetailSensorDescription, ...] = (
 )
 
 
+# Only for hosts with Docker monitoring in PatchMon; see _has_docker.
+CONTAINERS_SENSOR = DetailSensorDescription(
+    key="containers",
+    translation_key="containers",
+    state_class=SensorStateClass.MEASUREMENT,
+    entity_registry_enabled_default=False,
+    value_fn=lambda _, details: details.docker.containers if details.docker else None,
+)
+
+
+def _has_docker(data: PatchMonData, host_id: str) -> bool:
+    """Whether PatchMon monitors Docker on the host (as of its details)."""
+    details = data.details.get(host_id)
+    return bool(details and details.docker and details.docker.enabled)
+
+
 def _count(hosts: Iterable[Host], test: Callable[[Host], bool]) -> int:
     return sum(1 for host in hosts if test(host))
 
@@ -228,6 +245,12 @@ async def async_setup_entry(
         ]
 
     async_add_host_entities(entry, async_add_entities, _host_entities)
+    async_add_host_entities(
+        entry,
+        async_add_entities,
+        lambda host_id: [ContainersSensor(coordinator, host_id, CONTAINERS_SENSOR)],
+        when=_has_docker,
+    )
 
 
 class PatchMonHostSensor(PatchMonHostEntity, SensorEntity):
@@ -274,6 +297,15 @@ class PatchMonDetailSensor(PatchMonHostDetailEntity, SensorEntity):
         return self.entity_description.value_fn(self.host, self.details)
 
 
+class ContainersSensor(PatchMonDetailSensor):
+    """Number of containers; unavailable while Docker monitoring is off."""
+
+    @property
+    def available(self) -> bool:
+        """Only while PatchMon monitors Docker on the host."""
+        return super().available and _has_docker(self.coordinator.data, self.host_id)
+
+
 @callback
 def _disabled_by_changed(data: Mapping[str, Any]) -> bool:
     """Registry update that disables or enables an entity or a device."""
@@ -299,10 +331,11 @@ class PatchMonServerSensor(PatchMonServerEntity, SensorEntity):
         total would only change with the next update from PatchMon.
         """
         await super().async_added_to_hass()
-        for event_type in (
+        registry_events: tuple[EventType[Any], ...] = (
             er.EVENT_ENTITY_REGISTRY_UPDATED,
             dr.EVENT_DEVICE_REGISTRY_UPDATED,
-        ):
+        )
+        for event_type in registry_events:
             self.async_on_remove(
                 self.hass.bus.async_listen(
                     event_type, self._async_disabled_by_changed, _disabled_by_changed

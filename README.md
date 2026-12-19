@@ -21,7 +21,7 @@ agent check-ins) in Home Assistant.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-sensors-dark.png">
-    <img src="docs/images/host-sensors-light.png" alt="Sensors of a host in Home Assistant: pending updates, reporting, restart required, security updates and update status" width="500">
+    <img src="docs/images/host-sensors-light.png" alt="Sensors of a host in Home Assistant: containers, pending updates, reporting, restart required, security updates and update status" width="500">
   </picture>
 </p>
 
@@ -41,13 +41,20 @@ agent check-ins) in Home Assistant.
 - **Totals on the server device:** hosts, hosts with (security) updates, hosts
   requiring a restart and hosts not reporting.
 - **Update entity:** lists the packages with updates as release notes.
-- **Actions:** return the host list, or the package list of one host, to
-  scripts, automations and voice assistants.
+- **Report problems:** a binary sensor per host turns on when PatchMon
+  rejected a report from its agent.
+- **Push from PatchMon (optional):** PatchMon sends its alerts to an Event
+  entity on each host and on the server device, and Home Assistant reads the
+  host again within seconds.
+- **Actions:** return the host list, or the packages or newest reports of one
+  host, to scripts, automations and voice assistants.
 
 ## Requirements
 
 - Home Assistant 2026.9.0 or newer
 - PatchMon 2.x server reachable from Home Assistant
+- For [push](#push-from-patchmon): PatchMon in the same local network as
+  Home Assistant, so it can reach Home Assistant
 
 ## Installation
 
@@ -101,17 +108,17 @@ Create a dedicated token for Home Assistant, so you can revoke it on its own:
    | Token key / secret | from the token you created above |
    | Verify SSL certificate | only applies to https; turn off for a self-signed certificate |
    | Area | optional: new hosts and the server device are placed in this area |
-   | Optional entities | one switch each for updates, running kernel, installed kernel and installed packages on every host |
+   | Optional entities | one switch each for updates, running kernel, installed kernel, installed packages and containers on every host |
 
 The area only applies when a device is added, so devices you move later stay
 where you put them.
 
-Options (polling interval, host group filter, area, optional entities) are
-under **Configure** on the integration entry. The four entities that are
-disabled by default (updates, running kernel, installed kernel, installed
-packages) each have a switch there: switching it enables or disables that
-entity on every host, and new hosts get it as the switch says. Single
-entities can still be switched by hand afterwards.
+Options (polling interval, host group filter, area, optional entities, push
+from PatchMon) are under **Configure** on the integration entry. The five
+entities that are disabled by default (updates, running kernel, installed
+kernel, installed packages, containers) each have a switch there: switching
+it enables or disables that entity on every host, and new hosts get it as
+the switch says. Single entities can still be switched by hand afterwards.
 
 If the token is changed or expires, Home Assistant asks for a new one.
 **Reconfigure** changes the address, the token or the certificate check
@@ -142,13 +149,16 @@ device gets its entities back when PatchMon lists the host again.
 | Update status | Sensor | Up to date, updates pending, security update required |
 | Restart required | Binary sensor | |
 | Restart reason | Sensor | Diagnostic; PatchMon's reason while a restart is needed, otherwise unknown |
+| Report problem | Binary sensor | Diagnostic; on when PatchMon rejected a report from the agent after its last accepted package report; attributes `error_message` and `rejected_at` |
 | Reporting | Binary sensor | Off when the agent is overdue or stale (PatchMon's own limits); attribute `reporting_state` |
 | Last check-in | Sensor | Diagnostic |
 | Agent version | Sensor | Diagnostic |
 | Last boot | Sensor | Diagnostic |
 | Running kernel, installed kernel | Sensor | Diagnostic, disabled by default |
 | Installed packages | Sensor | Diagnostic, disabled by default |
+| Containers | Sensor | Disabled by default; only on hosts with Docker monitoring in PatchMon |
 | Updates | Update | Diagnostic, disabled by default, see below |
+| Event | Event | Only with [push](#push-from-patchmon) |
 
 <p align="center">
   <picture>
@@ -176,6 +186,9 @@ always reports a required restart that you do not care about, disable its
 totals change as soon as you disable or enable an entity. Hidden entities
 still count. The actions do not look at disabled entities, see
 [Actions](#actions).
+
+With [push](#push-from-patchmon), the server device also has an **Event**
+entity for events that concern the whole server.
 
 ### The update entity
 
@@ -211,6 +224,7 @@ All actions only read; none of them changes anything in PatchMon.
 | --- | --- |
 | `patchmon_hass.get_hosts` | Returns the hosts with their patch status as of the last update, without asking PatchMon. Optional filters: PatchMon server, update status, restart required, reporting. |
 | `patchmon_hass.get_packages` | Reads the packages of one host from PatchMon and returns them, security updates first. Options: only with updates (default on), only security updates, limit (default 50, at most 1000), include descriptions (default off, makes the answer much longer). |
+| `patchmon_hass.get_reports` | Reads the newest agent contacts of one host from PatchMon and returns them, newest first: package reports, pings and reports PatchMon rejected. Option: limit (default 10, at most 100). |
 | `patchmon_hass.refresh` | Reads the host list and the host details from PatchMon now, for all hosts or the selected devices. It does **not** make the agents report: values only change after their next check-in. |
 
 `get_hosts` returns `count` and a list `hosts`. Each host has the name it has
@@ -231,15 +245,132 @@ matching the options), `truncated` (more than the limit) and a list
 `packages`, each with `name`, `current_version`, `available_version`,
 `needs_update`, `security_update` and, if asked for, `description`.
 
+`get_reports` returns the host's `name` and `device_id`, `report_problem` and
+`error_message` (as the **Report problem** sensor sees them) and a list
+`reports`. Each report has `date`, `status` (`success` or `error`),
+`package_report` (whether PatchMon accepted it as a package report),
+`installed_packages`, `updates` and `security_updates` (only for package
+reports, otherwise empty) and `error_message`.
+
 ## How data is updated
 
 - The host list with the update counters is read every 5 minutes (1 to 60,
   under **Configure**).
-- Kernel, restart reason, last boot and agent version are read for a host only
-  when its agent has reported again since, and at least every 6 hours.
+- Kernel, restart reason, last boot, agent version, Docker monitoring and the
+  newest reports (for **Report problem**) are read for a host only when its
+  agent has reported again since, and at least every 6 hours.
+- With [push](#push-from-patchmon), an event for a host makes Home Assistant
+  read that host a few seconds later. After *Host enrolled* and *Host deleted*
+  it reads the whole host list.
 - The package list is read only when you open the release notes of an update
   entity or call `get_packages`.
 - PatchMon itself only knows what the agents report, on their own schedule.
+
+## Push from PatchMon
+
+PatchMon can send its alerts to Home Assistant as they happen. The PatchMon
+server device and every host then have an **Event** entity, and a few seconds
+after an event Home Assistant reads the host again instead of waiting for the
+next poll. All other entities still get their values from polling, so a lost
+event never leaves a wrong value behind. Automations that must not miss
+anything should also watch the sensors.
+
+### Turn on push
+
+1. Open **Settings → Devices & services → PatchMon → Configure**. Under
+   **Push from PatchMon**, turn on **Receive alerts from PatchMon** and
+   select **Submit**. Home Assistant accepts events from then on.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/ha-push-section-dark.png">
+       <img src="docs/images/ha-push-section-light.png" alt="The Push from PatchMon section of the options, with Receive alerts from PatchMon turned on" width="450">
+     </picture>
+   </p>
+
+2. The next page shows the URL and the signing secret. Keep it open while
+   you set up PatchMon. To see both again later, open **Configure** and
+   select **Submit**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/ha-push-page-dark.png">
+       <img src="docs/images/ha-push-page-light.png" alt="The Push from PatchMon page with an example URL, an example signing secret and the steps for PatchMon" width="450">
+     </picture>
+   </p>
+
+3. In PatchMon, open **Reporting → Destinations** and select **Add
+   destination**. Select **Webhook** and **Next**, enter a display name
+   such as *Home Assistant*, the URL and the signing secret, then select
+   **Create**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/patchmon-destination-dark.png">
+       <img src="docs/images/patchmon-destination-light.png" alt="The Configure destination dialog in PatchMon with the display name Home Assistant, the webhook URL and the signing secret" width="450">
+     </picture>
+   </p>
+
+4. Select **Test** next to the new destination. In Home Assistant, the
+   Event entity of the **PatchMon** device shows *Test notification*.
+5. Under **Event Rules**, select **Add event rule**. Select the new
+   destination and the events Home Assistant should receive (**All
+   events** sends everything), then select **Add**.
+
+   <p align="center">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/images/patchmon-event-rule-dark.png">
+       <img src="docs/images/patchmon-event-rule-light.png" alt="The event rule dialog in PatchMon with the destination Home Assistant and All events ticked" width="400">
+     </picture>
+   </p>
+
+Home Assistant accepts events only from the local network and only with a
+valid signature. It refuses requests with a missing or wrong signature and
+counts them in the diagnostics.
+If PatchMon reaches Home Assistant under another address than the one shown,
+keep the path `/api/webhook/…` and replace only the start.
+
+**Create a new signing secret** in the options replaces the secret. The old
+one stops working at once, so enter the new one in PatchMon. Turning push off
+removes the Event entities but keeps the address and the secret, so PatchMon
+needs no change when you turn it on again.
+
+### Events
+
+| Event entity | Event types |
+| --- | --- |
+| Each host | `host_down`, `host_recovered`, `host_security_updates_exceeded`, `host_security_updates_resolved`, `host_pending_updates_exceeded`, `host_pending_updates_resolved`, `patch_run_started`, `patch_run_completed`, `patch_run_failed`, `patch_run_cancelled`, `patch_run_approved`, `patch_reboot_required`, `container_started`, `container_stopped`, `container_image_update_available`, `compliance_scan_completed`, `compliance_scan_failed`, `ssh_session_started`, `rdp_session_started` |
+| PatchMon server device | `host_enrolled`, `host_deleted`, `server_update`, `agent_update`, `user_login`, `user_login_failed`, `account_locked`, `sso_fallback_login`, `sso_fallback_refused`, `user_created`, `user_role_changed`, `user_tfa_disabled`, `test` |
+
+Each event has the attributes `severity` (`informational`, `warning`, `error`
+or `critical`), `title` and `message` as PatchMon sends them. Container events
+also have `container_name` and `image_name`. Events for hosts this entry does
+not list (for example hosts outside the host group filter) and event types
+the integration does not know are ignored.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-event-dark.png">
+    <img src="docs/images/host-event-light.png" alt="Attributes of a host's Event entity after a failed patch run: event type, severity, title and message" width="450">
+  </picture>
+</p>
+
+Notify when a patch run fails on a host:
+
+```yaml
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.backup_event
+    options:
+      event_type:
+        - patch_run_failed
+actions:
+  - action: notify.notify
+    data:
+      title: "{{ trigger.to_state.attributes.title }}"
+      message: "{{ trigger.to_state.attributes.message }}"
+```
 
 ## Examples
 
@@ -316,24 +447,40 @@ sequence:
 - **Token rejected:** Home Assistant asks for a new token (re-authentication).
   Check that the token is enabled, not expired, has `host:get` and, if
   restricted, allows the IP address of Home Assistant.
+- **No events arrive:** press **Test** in PatchMon. If the Event entity of
+  the server device stays unchanged, check the address and that PatchMon runs
+  in the local network. Under `push`, the diagnostics show how many events
+  arrived (`received`) and how many requests were refused (`rejected`).
+  Refused requests had no valid signature, so enter the signing secret again
+  in PatchMon. The log shows a warning for the first
+  rejected request.
+- **Report problem is on:** PatchMon rejected the newest report of the agent,
+  for example because it was too large or incomplete. The attribute
+  `error_message` shows PatchMon's reason, `get_reports` lists the newest
+  reports. The sensor turns off once PatchMon accepts a package report again.
 - **Diagnostics:** the integration entry and every device offer **Download
-  diagnostics**. The server address, the token, host names, IP addresses and
-  machine IDs are removed from the file. Host group names and PatchMon's
-  restart reason text stay in it.
+  diagnostics**. The server address, the token, the webhook address and
+  signing secret, host names, IP addresses and machine IDs are removed from
+  the file. Host group names, PatchMon's restart reason text and the error
+  messages of rejected reports stay in it.
 - **Debug logging:** enable it on the integration entry, or add
   `custom_components.patchmon_hass: debug` under `logger:` → `logs:` in
   `configuration.yaml`. The log then shows every request to PatchMon (path,
   HTTP status, duration), how many hosts were listed, which hosts had their
   details read again and why (no details yet, reported again, older than 6
-  hours, refresh action), and which devices were added or removed. Host names
-  appear in it. The integration's own messages never contain the server
-  address or the token, but lines from Home Assistant itself show the entry
-  title, which contains the address; check before sharing.
+  hours, refresh action, PatchMon event), which devices were added or removed,
+  and every event from PatchMon with its type and host. Host names appear in
+  it. The integration's own messages never contain the server address or the
+  token, but lines from Home Assistant itself show the entry title, which
+  contains the address; check before sharing.
 
 ## Known limitations
 
 - Only PatchMon 2.x is supported (tested with 2.1.8).
-- No push yet: changes arrive with the next poll.
+- Push only works when PatchMon is in the same local network as Home
+  Assistant. Without push, changes arrive with the next poll.
+- Events sent while Home Assistant is offline are lost; the sensors catch up
+  with the next poll.
 
 ## Removal
 
@@ -343,6 +490,8 @@ sequence:
    **Uninstall**, then restart Home Assistant.
 3. Delete the API token in PatchMon (**Settings → API integrations →
    Scoped Credentials**).
+4. If you used push, delete the destination in PatchMon (**Reporting →
+   Destinations**).
 
 ## License
 

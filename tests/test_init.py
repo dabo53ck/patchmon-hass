@@ -15,7 +15,15 @@ from homeassistant.setup import async_setup_component
 from custom_components.patchmon_hass import async_remove_config_entry_device
 from custom_components.patchmon_hass.const import CONF_AREA, CONF_HOST_GROUPS, DOMAIN
 
-from .conftest import API, ENTRY_DATA, URL, host_id, load_fixture, mock_details
+from .conftest import (
+    API,
+    DETAIL_PARTS,
+    ENTRY_DATA,
+    URL,
+    host_id,
+    load_fixture,
+    mock_details,
+)
 from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
@@ -34,8 +42,8 @@ async def test_setup_and_unload(
     coordinator = mock_config_entry.runtime_data.coordinator
     assert len(coordinator.data.hosts) == 4
     assert len(coordinator.data.details) == 4
-    # Host list plus /system and /info of every host
-    assert mock_hosts.call_count == 1 + 4 * 2
+    # Host list plus the detail endpoints of every host
+    assert mock_hosts.call_count == 1 + 4 * len(DETAIL_PARTS)
 
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED

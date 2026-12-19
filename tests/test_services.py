@@ -14,7 +14,15 @@ from syrupy.assertion import SnapshotAssertion
 
 from custom_components.patchmon_hass.const import DOMAIN
 
-from .conftest import API, ENTRY_ID, host_id, load_fixture, mock_details, setup_entry
+from .conftest import (
+    API,
+    DETAIL_PARTS,
+    ENTRY_ID,
+    host_id,
+    load_fixture,
+    mock_details,
+    setup_entry,
+)
 from .ha_testing import AiohttpClientMocker, MockConfigEntry
 
 
@@ -209,10 +217,12 @@ async def test_get_packages_filters(
     assert security["packages"][0]["description"].startswith("Set of tools")
 
 
-async def test_get_packages_device_errors(
+@pytest.mark.parametrize("service", ["get_packages", "get_reports"])
+async def test_host_action_device_errors(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_hosts: AiohttpClientMocker,
+    service: str,
 ) -> None:
     """The server device, foreign devices and unknown IDs are rejected."""
     await setup_entry(hass, mock_config_entry)
@@ -228,16 +238,20 @@ async def test_get_packages_device_errors(
         ("nope", "device_not_found"),
     ):
         with pytest.raises(ServiceValidationError) as err:
-            await _call(hass, "get_packages", {"device_id": device_id})
+            await _call(hass, service, {"device_id": device_id})
         assert err.value.translation_key == key
 
     host_device = _device_id(hass, host_id(2))
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
     with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, "get_packages", {"device_id": host_device})
+        await _call(hass, service, {"device_id": host_device})
     assert err.value.translation_key == "not_loaded"
 
 
+@pytest.mark.parametrize(
+    ("service", "part"),
+    [("get_packages", "packages"), ("get_reports", "package_reports")],
+)
 @pytest.mark.parametrize(
     ("kwargs", "key"),
     [
@@ -247,25 +261,68 @@ async def test_get_packages_device_errors(
         ({"status": 401, "json": load_fixture("error_401.json")}, "auth_failed"),
     ],
 )
-async def test_get_packages_request_errors(
+async def test_host_action_request_errors(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_hosts: AiohttpClientMocker,
+    service: str,
+    part: str,
     kwargs: dict[str, Any],
     key: str,
 ) -> None:
     """Failed requests give translated errors; a rejected token starts reauth."""
     await setup_entry(hass, mock_config_entry)
-    mock_hosts.get(f"{API}/hosts/{host_id(2)}/packages", **kwargs)
+    mock_hosts.clear_requests()
+    mock_hosts.get(f"{API}/hosts/{host_id(2)}/{part}", **kwargs)
 
     with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "get_packages", {"device_id": _device_id(hass, host_id(2))})
+        await _call(hass, service, {"device_id": _device_id(hass, host_id(2))})
     assert err.value.translation_key == key
 
     flows = hass.config_entries.flow.async_progress()
     assert bool(flows) is (key == "auth_failed")
     if flows:
         assert flows[0]["context"]["source"] == SOURCE_REAUTH
+
+
+async def test_get_reports(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """The newest agent contacts of a host, read from PatchMon now."""
+    await setup_entry(hass, mock_config_entry)
+    device_id = _device_id(hass, host_id(3))
+    mock_hosts.mock_calls.clear()
+
+    response = await _call(hass, "get_reports", {"device_id": device_id})
+
+    assert mock_hosts.mock_calls[-1][1].query == {"limit": "10"}
+    assert response["device_id"] == device_id
+    response["device_id"] = None
+    assert response == snapshot
+
+
+async def test_get_reports_limit(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """The limit goes to PatchMon; without a problem there is no error."""
+    await setup_entry(hass, mock_config_entry)
+
+    response = await _call(
+        hass, "get_reports", {"device_id": _device_id(hass, host_id(1)), "limit": 2}
+    )
+
+    assert mock_hosts.mock_calls[-1][1].query == {"limit": "2"}
+    assert response["report_problem"] is False
+    assert response["error_message"] is None
+    first = response["reports"][0]
+    # A Docker or ping entry: no package counts.
+    assert first["package_report"] is False
+    assert first["updates"] is None
 
 
 async def test_refresh_all(
@@ -279,7 +336,7 @@ async def test_refresh_all(
 
     await hass.services.async_call(DOMAIN, "refresh", {}, blocking=True)
 
-    assert len(_detail_calls(mock_hosts)) == 8
+    assert len(_detail_calls(mock_hosts)) == 4 * len(DETAIL_PARTS)
 
     # The next regular update reads no details again.
     mock_hosts.mock_calls.clear()
@@ -302,12 +359,9 @@ async def test_refresh_devices(
         {"device_id": [_device_id(hass, host_id(1)), _device_id(hass, host_id(3))]},
         blocking=True,
     )
-    assert _detail_calls(mock_hosts) == [
-        f"{host_id(1)}/info",
-        f"{host_id(1)}/system",
-        f"{host_id(3)}/info",
-        f"{host_id(3)}/system",
-    ]
+    assert _detail_calls(mock_hosts) == sorted(
+        f"{host_id(number)}/{part}" for number in (1, 3) for part in DETAIL_PARTS
+    )
 
     mock_hosts.mock_calls.clear()
     await hass.services.async_call(
@@ -322,7 +376,7 @@ async def test_refresh_devices(
         },
         blocking=True,
     )
-    assert len(_detail_calls(mock_hosts)) == 8
+    assert len(_detail_calls(mock_hosts)) == 4 * len(DETAIL_PARTS)
 
 
 async def test_refresh_failure(

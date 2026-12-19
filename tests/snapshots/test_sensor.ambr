@@ -12,6 +12,18 @@
       'translation_key': 'agent_version',
       'unique_id': '00000000-0000-4000-8000-a00000000001_agent_version',
     }),
+    'sensor.host_01_containers': dict({
+      'attributes': dict({
+        'friendly_name': 'Host 01 Containers',
+        'state_class': 'measurement',
+      }),
+      'device_class': None,
+      'disabled_by': None,
+      'entity_category': None,
+      'state': '10',
+      'translation_key': 'containers',
+      'unique_id': '00000000-0000-4000-8000-a00000000001_containers',
+    }),
     'sensor.host_01_installed_kernel': dict({
       'attributes': dict({
         'friendly_name': 'Host 01 Installed kernel',
@@ -374,6 +386,18 @@
       'state': '2.1.8',
       'translation_key': 'agent_version',
       'unique_id': '00000000-0000-4000-8000-a00000000004_agent_version',
+    }),
+    'sensor.host_04_containers': dict({
+      'attributes': dict({
+        'friendly_name': 'Host 04 Containers',
+        'state_class': 'measurement',
+      }),
+      'device_class': None,
+      'disabled_by': None,
+      'entity_category': None,
+      'state': '0',
+      'translation_key': 'containers',
+      'unique_id': '00000000-0000-4000-8000-a00000000004_containers',
     }),
     'sensor.host_04_installed_kernel': dict({
       'attributes': dict({

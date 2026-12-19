@@ -65,6 +65,56 @@ async def test_detail_sensors_unavailable_without_details(
     assert hass.states.get("sensor.host_01_agent_version").state != STATE_UNAVAILABLE
 
 
+async def test_containers_only_for_docker_hosts(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """Hosts with Docker monitoring get the sensor, disabled by default."""
+    await setup_entry(hass, mock_config_entry)
+    registry = er.async_get(hass)
+
+    entity_ids = sorted(
+        entity.entity_id
+        for entity in er.async_entries_for_config_entry(
+            registry, mock_config_entry.entry_id
+        )
+        if entity.unique_id.endswith("_containers")
+    )
+    assert entity_ids == ["sensor.host_01_containers", "sensor.host_04_containers"]
+    assert registry.async_get("sensor.host_01_containers").disabled_by is (
+        er.RegistryEntryDisabler.INTEGRATION
+    )
+
+
+@pytest.mark.usefixtures("enable_all_entities")
+async def test_containers_when_docker_changes(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_hosts: AiohttpClientMocker,
+) -> None:
+    """Turning Docker on adds the sensor; turning it off makes it unavailable."""
+    await setup_entry(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.coordinator
+    assert hass.states.get("sensor.host_01_containers").state == "10"
+    assert hass.states.get("sensor.host_02_containers") is None
+
+    on = load_fixture("host_01_integrations.json")
+    mock_hosts.clear_requests()
+    mock_hosts.get(f"{API}/hosts", json=load_fixture("hosts.json"))
+    mock_hosts.get(f"{API}/hosts/{host_id(2)}/integrations", json=on)
+    mock_hosts.get(
+        f"{API}/hosts/{host_id(1)}/integrations",
+        json=load_fixture("host_02_integrations.json"),
+    )
+    mock_details(mock_hosts)
+    await coordinator.async_refresh_now()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.host_02_containers").state == "10"
+    assert hass.states.get("sensor.host_01_containers").state == STATE_UNAVAILABLE
+
+
 async def test_new_and_returning_hosts(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

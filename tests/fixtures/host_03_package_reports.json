@@ -1,0 +1,50 @@
+{
+  "host_id": "00000000-0000-4000-8000-a00000000003",
+  "reports": [
+    {
+      "date": "2026-11-16T18:53:25Z",
+      "error_message": null,
+      "execution_time_seconds": 0.002,
+      "id": "00000000-0000-4000-8000-c00000010301",
+      "outdated_packages": 0,
+      "payload_kb": 0.4,
+      "security_updates": 0,
+      "status": "success",
+      "total_packages": 0
+    },
+    {
+      "date": "2026-11-16T18:53:24Z",
+      "error_message": "sections claims 'packages' but packages array is empty",
+      "execution_time_seconds": 0.001,
+      "id": "00000000-0000-4000-8000-c00000010302",
+      "outdated_packages": 0,
+      "payload_kb": 1.2,
+      "security_updates": 0,
+      "status": "error",
+      "total_packages": 0
+    },
+    {
+      "date": "2026-11-16T17:53:24Z",
+      "error_message": "sections claims 'packages' but packages array is empty",
+      "execution_time_seconds": 0.001,
+      "id": "00000000-0000-4000-8000-c00000010303",
+      "outdated_packages": 0,
+      "payload_kb": 1.2,
+      "security_updates": 0,
+      "status": "error",
+      "total_packages": 0
+    },
+    {
+      "date": "2026-11-16T16:53:22Z",
+      "error_message": null,
+      "execution_time_seconds": 0.95,
+      "id": "00000000-0000-4000-8000-c00000010304",
+      "outdated_packages": 7,
+      "payload_kb": 201.25,
+      "security_updates": 0,
+      "status": "success",
+      "total_packages": 374
+    }
+  ],
+  "total": 4
+}
