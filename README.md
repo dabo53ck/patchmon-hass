@@ -30,6 +30,7 @@ agent check-ins) in Home Assistant.
 >
 > This integration was written with [Claude](https://claude.ai) (AI-assisted)
 > and is reviewed and tested by the maintainer on a live Home Assistant instance.
+> See [AI-DECLARATION.md](AI-DECLARATION.md) for details.
 
 ## Features
 
@@ -104,7 +105,7 @@ Create a dedicated token for Home Assistant, so you can revoke it on its own:
 
    | Field | Example |
    | --- | --- |
-   | Server address | `http://192.168.1.10:3000` or `https://patchmon.example.com` |
+   | Server address | `http://192.0.2.10:3000` or `https://patchmon.example.com` |
    | Token key / secret | from the token you created above |
    | Verify SSL certificate | only applies to https; turn off for a self-signed certificate |
    | Area | optional: new hosts and the server device are placed in this area |
@@ -426,8 +427,8 @@ sequence:
 ```
 
 - **By label** (as above): create a label, for example *PatchMon ignore*, and
-  add it to the device of each host to leave out (**Settings** → **Devices &
-  services** → **Devices** → the host → edit). To leave out another host
+  add it to the device of each host to leave out (**Settings → Devices &
+  services → Devices** → the host → edit). To leave out another host
   later, only add the label to its device; the script stays the same.
 - **By name:** replace the filter line with
   `| rejectattr('name', 'in', ['backup', 'test-vm'])`. Use the device names as
