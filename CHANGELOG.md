@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The setup form uses `http://192.0.2.10:3000` as its example address, an
+  address reserved for documentation.
+- New `AI-DECLARATION.md` describes how AI is used in this project.
+
 ## [v0.2.0] - 2026-12-19
 
 ### Added
