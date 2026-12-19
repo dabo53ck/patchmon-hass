@@ -6,34 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [v0.2.0-rc.3] - 2026-12-18
-
-### Changed
-
-- Each push setup step says whether it happens in PatchMon or in Home
-  Assistant.
-- The README shows the Containers sensor and the attributes of an event.
-
-## [v0.2.0-rc.2] - 2026-12-16
-
-### Changed
-
-- **Push is saved as soon as you turn it on.** Submitting the first page of
-  **Configure** stores push, so closing the page with the URL and the
-  signing secret keeps it on. A new signing secret also applies at once.
-- The push instructions in **Configure** are shorter and use PatchMon's own
-  button names. The README walks through the setup with screenshots.
-
-## [v0.2.0-rc.1] - 2026-12-16
+## [v0.2.0] - 2026-12-19
 
 ### Added
 
 - **Push from PatchMon.** Turn on **Receive alerts from PatchMon** under
-  **Configure**, then add the address and signing secret shown there as a
-  webhook destination in PatchMon (#23). Every host and the server device get
-  an Event entity, and Home Assistant reads a host again a few seconds after
-  an event for it. Home Assistant accepts events only from the local network
-  and only with a valid signature.
+  **Configure** and add the address and signing secret shown there as a
+  webhook destination in PatchMon; the README shows each step (#23). Every
+  host and the server device get an Event entity, and Home Assistant reads a
+  host again a few seconds after an event for it. Home Assistant accepts
+  events only from the local network and only with a valid signature.
 - **Report problem.** A new diagnostic binary sensor per host turns on when
   PatchMon rejected a report from the agent after its last accepted package
   report. The attributes show PatchMon's error message and when it happened.
@@ -49,8 +31,8 @@ All notable changes to this project are documented here. The format follows
 
 - The logo has a new shape.
 - README: chapters in a fixed order, a short feature list, screenshots of a
-  host device in light and dark, installation and removal through the
-  Marketplace (HACS), and manual installation.
+  host device and of an event in light and dark, installation and removal
+  through the Marketplace (HACS), and manual installation.
 - Tests and CI: Home Assistant's own test package for the latest version, a
   weekly test run, issue forms that label new issues, and a contributing guide.
 
